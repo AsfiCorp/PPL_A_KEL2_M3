@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from .public_api import PartnerPublicDetailView
 
 app_name = 'partners'
 
@@ -9,6 +10,6 @@ urlpatterns = [
     path('pendaftaran-partner/', views.register_partner, name='partner-registration'),
     path('pendaftaran-partner/status/', views.registration_status, name='registration-status'),
     path('register/', views.PartnerRegistrationView.as_view(), name='partner-register'),
-    path('<int:pk>/', views.PartnerDetailView.as_view(), name='partner-detail'),
-    path('<str:identifier>/', views.PartnerDetailView.as_view(), name='partner-detail-by-partner-id'),
+    path('<int:pk>/', PartnerPublicDetailView.as_view(), name='partner-detail'),
+    path('<str:identifier>/', PartnerPublicDetailView.as_view(), name='partner-detail-by-partner-id'),
 ]

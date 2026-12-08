@@ -129,9 +129,13 @@ class PartnerRegistrationAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data['success'])
         self.assertEqual(len(response.data['data']), 1)
-        self.assertEqual(response.data['data'][0]['nama_usaha'], "Toko Aktif 1")
+        self.assertEqual(response.data['data'][0]['name'], "Toko Aktif 1")
         self.assertIn('meta', response.data)
         self.assertEqual(response.data['meta']['total'], 1)
+
+        # T37: status selain terverifikasi tidak boleh dipakai untuk membuka pendaftar lain
+        response = self.client.get(f"{self.v1_url}?status=pending")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_t10_get_partner_status_by_id_pending(self):
         """
@@ -146,8 +150,13 @@ class PartnerRegistrationAPITestCase(APITestCase):
             email_usaha="pending@example.com",
             status=Partner.StatusPendaftaran.PENDING
         )
+        # T37: detail publik K-06 hanya untuk partner terverifikasi
         url = reverse('partners_api:partner-detail', kwargs={'pk': partner.pk})
         res = self.client.get(url)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Status pendaftaran dicek lewat email usaha
+        res = self.client.get(reverse('registration-status-api'), {'email': partner.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertTrue(res.data['success'])
         self.assertEqual(res.data['data']['status'], 'pending')
@@ -167,13 +176,11 @@ class PartnerRegistrationAPITestCase(APITestCase):
             status=Partner.StatusPendaftaran.DITOLAK,
             alasan_penolakan="Berkas NIB tidak valid atau belum terlampir."
         )
-        url = reverse('partners_api:partner-detail', kwargs={'pk': partner.pk})
-        res = self.client.get(url)
+        res = self.client.get(reverse('registration-status-api'), {'email': partner.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertTrue(res.data['success'])
         self.assertEqual(res.data['data']['status'], 'ditolak')
         self.assertEqual(res.data['data']['alasan_penolakan'], "Berkas NIB tidak valid atau belum terlampir.")
-        self.assertEqual(res.data['data']['rejection_reason'], "Berkas NIB tidak valid atau belum terlampir.")
 
     def test_t11_rejection_reason_null_when_status_not_ditolak(self):
         """
@@ -188,10 +195,9 @@ class PartnerRegistrationAPITestCase(APITestCase):
             email_usaha="verif@example.com",
             status=Partner.StatusPendaftaran.TERVERIFIKASI
         )
-        url = reverse('partners_api:partner-detail', kwargs={'pk': partner.pk})
-        res = self.client.get(url)
+        res = self.client.get(reverse('registration-status-api'), {'email': partner.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertIsNone(res.data['data']['rejection_reason'])
+        self.assertEqual(res.data['data']['status'], 'terverifikasi')
         self.assertIsNone(res.data['data']['alasan_penolakan'])
 
     def test_t10_get_partner_status_by_id_not_found(self):
@@ -202,7 +208,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
         res = self.client.get(url)
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(res.data['success'])
-        self.assertEqual(res.data['error']['code'], 'PARTNER_NOT_FOUND')
+        self.assertEqual(res.data['error']['code'], 'NOT_FOUND')
 
     def test_openapi_and_docs_endpoints(self):
         """
@@ -592,12 +598,11 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         )
         self.assertTrue(partner.partner_id.startswith('PRT-'))
 
+        # T37: pencarian lewat kode PRT tidak lagi didukung di API publik
         url = reverse('partners_api:partner-detail-by-partner-id', kwargs={'identifier': partner.partner_id})
         response = self.client.get(url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertTrue(response.data['success'])
-        self.assertEqual(response.data['data']['partner_id'], partner.partner_id)
-        self.assertEqual(response.data['data']['nama_usaha'], "Toko String Lookup")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.data['error']['code'], 'NOT_FOUND')
 
 
 class PartnerValidationTask5_2TestCase(APITestCase):
