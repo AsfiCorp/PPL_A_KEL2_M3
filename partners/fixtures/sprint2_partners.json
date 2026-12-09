@@ -1,0 +1,191 @@
+[
+  {
+    "model": "partners.partner",
+    "pk": 9001,
+    "fields": {
+      "kategori_usaha": "Produk",
+      "deskripsi_usaha": "Data contoh Sprint 2 (fixture T18).",
+      "alamat_usaha": "Jl. Contoh No. 1, Bandung",
+      "nomor_telepon_usaha": "081234567890",
+      "penanggung_jawab_nik": "3273010101010001",
+      "nik": "3273010101010001",
+      "unit_usaha_id": 1,
+      "created_at": "2026-12-01T09:00:00+07:00",
+      "updated_at": "2026-12-01T09:00:00+07:00",
+      "nama_usaha": "Toko Contoh Menunggu",
+      "status": "pending",
+      "email_usaha": "contoh.pending@contoh.com",
+      "penanggung_jawab_nama": "Pemilik Pending",
+      "nama_lengkap": "Pemilik Pending"
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9001,
+    "fields": {
+      "partner": 9001,
+      "admin_id": null,
+      "status_sebelum": "none",
+      "status_sesudah": "pending",
+      "aksi": "REGISTRASI_BARU",
+      "alasan": "Pendaftaran partner baru oleh mitra",
+      "created_at": "2026-12-01T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partner",
+    "pk": 9002,
+    "fields": {
+      "kategori_usaha": "Produk",
+      "deskripsi_usaha": "Data contoh Sprint 2 (fixture T18).",
+      "alamat_usaha": "Jl. Contoh No. 1, Bandung",
+      "nomor_telepon_usaha": "081234567890",
+      "penanggung_jawab_nik": "3273010101010001",
+      "nik": "3273010101010001",
+      "unit_usaha_id": 1,
+      "created_at": "2026-12-01T09:00:00+07:00",
+      "updated_at": "2026-12-01T09:00:00+07:00",
+      "nama_usaha": "Toko Contoh Terverifikasi",
+      "status": "terverifikasi",
+      "email_usaha": "contoh.terverifikasi@contoh.com",
+      "penanggung_jawab_nama": "Pemilik Terverifikasi",
+      "nama_lengkap": "Pemilik Terverifikasi",
+      "m1_user_id": null
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9002,
+    "fields": {
+      "partner": 9002,
+      "admin_id": null,
+      "status_sebelum": "none",
+      "status_sesudah": "pending",
+      "aksi": "REGISTRASI_BARU",
+      "alasan": "Pendaftaran partner baru oleh mitra",
+      "created_at": "2026-12-01T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9003,
+    "fields": {
+      "partner": 9002,
+      "admin_id": 7,
+      "status_sebelum": "pending",
+      "status_sesudah": "terverifikasi",
+      "aksi": "STATUS_TERVERIFIKASI",
+      "alasan": "Pendaftaran disetujui admin",
+      "created_at": "2026-12-02T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partner",
+    "pk": 9003,
+    "fields": {
+      "kategori_usaha": "Produk",
+      "deskripsi_usaha": "Data contoh Sprint 2 (fixture T18).",
+      "alamat_usaha": "Jl. Contoh No. 1, Bandung",
+      "nomor_telepon_usaha": "081234567890",
+      "penanggung_jawab_nik": "3273010101010001",
+      "nik": "3273010101010001",
+      "unit_usaha_id": 1,
+      "created_at": "2026-12-01T09:00:00+07:00",
+      "updated_at": "2026-12-01T09:00:00+07:00",
+      "nama_usaha": "Toko Contoh Ditolak",
+      "status": "ditolak",
+      "email_usaha": "contoh.ditolak@contoh.com",
+      "penanggung_jawab_nama": "Pemilik Ditolak",
+      "nama_lengkap": "Pemilik Ditolak",
+      "alasan_penolakan": "Foto KTP buram dan tidak terbaca."
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9004,
+    "fields": {
+      "partner": 9003,
+      "admin_id": null,
+      "status_sebelum": "none",
+      "status_sesudah": "pending",
+      "aksi": "REGISTRASI_BARU",
+      "alasan": "Pendaftaran partner baru oleh mitra",
+      "created_at": "2026-12-01T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9005,
+    "fields": {
+      "partner": 9003,
+      "admin_id": 7,
+      "status_sebelum": "pending",
+      "status_sesudah": "ditolak",
+      "aksi": "STATUS_DITOLAK",
+      "alasan": "Foto KTP buram dan tidak terbaca.",
+      "created_at": "2026-12-02T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partner",
+    "pk": 9004,
+    "fields": {
+      "kategori_usaha": "Produk",
+      "deskripsi_usaha": "Data contoh Sprint 2 (fixture T18).",
+      "alamat_usaha": "Jl. Contoh No. 1, Bandung",
+      "nomor_telepon_usaha": "081234567890",
+      "penanggung_jawab_nik": "3273010101010001",
+      "nik": "3273010101010001",
+      "unit_usaha_id": 1,
+      "created_at": "2026-12-01T09:00:00+07:00",
+      "updated_at": "2026-12-01T09:00:00+07:00",
+      "nama_usaha": "Toko Contoh Ditangguhkan",
+      "status": "ditangguhkan",
+      "email_usaha": "contoh.ditangguhkan@contoh.com",
+      "penanggung_jawab_nama": "Pemilik Ditangguhkan",
+      "nama_lengkap": "Pemilik Ditangguhkan",
+      "alasan_penangguhan": "Terdapat keluhan berulang terkait pesanan yang tidak dikirim."
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9006,
+    "fields": {
+      "partner": 9004,
+      "admin_id": null,
+      "status_sebelum": "none",
+      "status_sesudah": "pending",
+      "aksi": "REGISTRASI_BARU",
+      "alasan": "Pendaftaran partner baru oleh mitra",
+      "created_at": "2026-12-01T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partnerstatuslog",
+    "pk": 9007,
+    "fields": {
+      "partner": 9004,
+      "admin_id": 7,
+      "status_sebelum": "terverifikasi",
+      "status_sesudah": "ditangguhkan",
+      "aksi": "STATUS_DITANGGUHKAN",
+      "alasan": "Terdapat keluhan berulang terkait pesanan yang tidak dikirim.",
+      "created_at": "2026-12-02T09:00:00+07:00"
+    }
+  },
+  {
+    "model": "partners.partnerappeal",
+    "pk": 9001,
+    "fields": {
+      "partner": 9004,
+      "penangguhan_log": 9007,
+      "isi_banding": "Keluhan pelanggan sudah kami tindak lanjuti dan pengembalian dana sudah selesai.",
+      "link_bukti": "https://example.com/bukti-banding",
+      "status": "menunggu",
+      "alasan_penolakan": null,
+      "admin_id": null,
+      "created_at": "2026-12-03T09:00:00+07:00",
+      "updated_at": "2026-12-03T09:00:00+07:00"
+    }
+  }
+]

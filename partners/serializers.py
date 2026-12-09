@@ -15,7 +15,6 @@ User = get_user_model()
 
 
 class PartnerRegistrationSerializer(serializers.ModelSerializer):
-    partner_id = serializers.CharField(read_only=True)
     password = serializers.CharField(
         write_only=True,
         required=False,
@@ -77,7 +76,6 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         model = Partner
         fields = [
             'id',
-            'partner_id',
             'unit_usaha_id',
             'nama_usaha',
             'kategori_usaha',
@@ -109,7 +107,6 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             'id',
-            'partner_id',
             'status',
             'alasan_penolakan',
             'rejection_reason',

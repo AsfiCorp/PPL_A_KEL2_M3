@@ -563,8 +563,9 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         self.assertTrue(response.data['success'])
 
         data = response.data['data']
-        self.assertIn('partner_id', data)
-        self.assertTrue(data['partner_id'].startswith('PRT-'))
+        # T18: kode PRT dihapus, nomor partner = id
+        self.assertNotIn('partner_id', data)
+        self.assertIsInstance(data['id'], int)
         self.assertEqual(data['status'], 'pending')
         self.assertEqual(data['penanggung_jawab_nama'], "Budi Santoso")
         self.assertEqual(data['penanggung_jawab_nik'], "3201234567890001")
@@ -578,8 +579,7 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
 
         # Verifikasi di database
         partner = Partner.objects.get(email_usaha="berkah.mandiri@example.com")
-        self.assertEqual(partner.partner_id, data['partner_id'])
-        self.assertTrue(partner.partner_id.startswith('PRT-'))
+        self.assertEqual(partner.id, data['id'])
         self.assertEqual(partner.status, Partner.StatusPendaftaran.PENDING)
         # Password disimpan terenkripsi (bukan hash) sampai akun M1 dibuat (T22)
         from partners.passwords import decrypt_password
@@ -599,10 +599,11 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
             email_usaha="lookup@example.com",
             status=Partner.StatusPendaftaran.PENDING
         )
-        self.assertTrue(partner.partner_id.startswith('PRT-'))
+        # T18: kolom kode PRT sudah dihapus
+        self.assertFalse(hasattr(partner, 'partner_id'))
 
         # T37: pencarian lewat kode PRT tidak lagi didukung di API publik
-        url = reverse('partners_api:partner-detail-by-partner-id', kwargs={'identifier': partner.partner_id})
+        url = reverse('partners_api:partner-detail-by-partner-id', kwargs={'identifier': 'PRT-20261201-ABCD'})
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(response.data['error']['code'], 'NOT_FOUND')

@@ -348,3 +348,50 @@ class PasswordRuleTest(TestCase):
         token = encrypt_password("Rahasia123")
         self.assertNotIn("Rahasia123", token)
         self.assertEqual(decrypt_password(token), "Rahasia123")
+
+
+class T18DatabaseTest(TestCase):
+    """T18: status baru, tabel banding dan outbox, fixtures."""
+
+    def test_hanya_empat_status(self):
+        self.assertEqual(sorted(Partner.StatusPendaftaran.values),
+                         ["ditangguhkan", "ditolak", "pending", "terverifikasi"])
+
+    def test_migrasi_menormalkan_status_lama(self):
+        import importlib
+        from django.apps import apps as django_apps
+        mig = importlib.import_module("partners.migrations.0007_t18_status_appeals_outbox")
+        p = make_partner("lama", "pending")
+        Partner.objects.filter(pk=p.pk).update(status="active")
+        PartnerStatusLog.objects.create(partner=p, status_sebelum="approve", status_sesudah="suspend", aksi="x")
+        mig.normalkan_status(django_apps, None)
+        p.refresh_from_db()
+        self.assertEqual(p.status, "terverifikasi")
+        log = PartnerStatusLog.objects.get(aksi="x")
+        self.assertEqual((log.status_sebelum, log.status_sesudah), ("terverifikasi", "ditangguhkan"))
+
+    def test_satu_banding_menunggu_per_partner(self):
+        from django.db import IntegrityError, transaction
+        from .models import PartnerAppeal
+        p = make_partner("b", "ditangguhkan")
+        PartnerAppeal.objects.create(partner=p, isi_banding="satu")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PartnerAppeal.objects.create(partner=p, isi_banding="dua")
+        PartnerAppeal.objects.create(partner=p, isi_banding="lama", status="ditolak")  # boleh
+
+    def test_outbox_event_id_otomatis_unik(self):
+        from .models import PartnerEventOutbox
+        a = PartnerEventOutbox.objects.create(event_type="partner.approved", target="M5", payload={})
+        b = PartnerEventOutbox.objects.create(event_type="partner.approved", target="M5", payload={})
+        self.assertNotEqual(a.event_id, b.event_id)
+        self.assertEqual((a.status, a.attempts), ("pending", 0))
+
+    def test_fixtures_satu_partner_per_status(self):
+        from django.core.management import call_command
+        from .models import PartnerAppeal
+        call_command("loaddata", "sprint2_partners", verbosity=0)
+        statuses = sorted(Partner.objects.filter(pk__gte=9001).values_list("status", flat=True))
+        self.assertEqual(statuses, ["ditangguhkan", "ditolak", "pending", "terverifikasi"])
+        appeal = PartnerAppeal.objects.get(pk=9001)
+        self.assertEqual((appeal.partner_id, appeal.status), (9004, "menunggu"))
+        self.assertEqual(appeal.penangguhan_log.status_sesudah, "ditangguhkan")

@@ -152,8 +152,9 @@ class TestM3US1EnhancedQA(APITestCase):
         self.assertTrue(res.data.get('success'))
         self.assertEqual(res.data['data']['status'], 'pending')
         
-        partner_id = res.data['data'].get('partner_id')
-        self.assertTrue(partner_id and partner_id.startswith('PRT-'), f"Format partner_id salah: {partner_id}")
+        # T18: kode PRT dihapus, nomor partner = id (dipakai M1 sebagai partner_id)
+        self.assertNotIn('partner_id', res.data['data'])
+        self.assertIsInstance(res.data['data'].get('id'), int)
 
         self.assertNotIn('password', res.data['data'])
 
