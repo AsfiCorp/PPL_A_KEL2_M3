@@ -183,6 +183,11 @@ else:
 
 MESSAGE_STORAGE = 'django.contrib.messages.storage.cookie.CookieStorage'
 
+# Integrasi Modul 1 (T21): token dicek lewat GET {M1_BASE_URL}/api/m1/v1/me
+M1_BASE_URL = os.environ.get('M1_BASE_URL', 'https://ppl-m1-be.vercel.app')
+# Kode role admin M3 dari M1 (T17). Kosong = belum ada yang dianggap admin M3.
+M3_ADMIN_ROLE = os.environ.get('M3_ADMIN_ROLE', '')
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
