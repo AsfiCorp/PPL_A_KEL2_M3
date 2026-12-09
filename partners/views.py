@@ -11,6 +11,7 @@ from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from .forms import PartnerRegistrationForm
 from .models import Partner
+from .public_api import catalog_list
 from .serializers import PartnerRegistrationSerializer
 
 
@@ -178,53 +179,8 @@ class PartnerListCreateView(APIView):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get(self, request, *args, **kwargs):
-        status_filter = request.GET.get('status', 'terverifikasi').strip()
-        queryset = Partner.objects.all()
-        if status_filter:
-            if status_filter in ['terverifikasi', 'approve', 'active']:
-                queryset = queryset.filter(status__in=['terverifikasi', 'approve', 'active'])
-            elif status_filter in ['ditolak', 'reject']:
-                queryset = queryset.filter(status__in=['ditolak', 'reject'])
-            elif status_filter in ['ditangguhkan', 'suspend']:
-                queryset = queryset.filter(status__in=['ditangguhkan', 'suspend'])
-            else:
-                queryset = queryset.filter(status=status_filter)
-
-        search_query = request.GET.get('q', '').strip()
-        if search_query:
-            queryset = queryset.filter(nama_usaha__icontains=search_query)
-
-        try:
-            page = max(1, int(request.GET.get('page', 1)))
-        except ValueError:
-            page = 1
-
-        try:
-            per_page = min(100, max(1, int(request.GET.get('per_page', 20))))
-        except ValueError:
-            per_page = 20
-
-        total = queryset.count()
-        start = (page - 1) * per_page
-        end = start + per_page
-        records = queryset[start:end]
-
-        serializer = PartnerRegistrationSerializer(records, many=True)
-        total_pages = (total + per_page - 1) // per_page if total > 0 else 1
-
-        return Response(
-            {
-                "success": True,
-                "data": serializer.data,
-                "meta": {
-                    "page": page,
-                    "per_page": per_page,
-                    "total": total,
-                    "total_pages": total_pages,
-                }
-            },
-            status=status.HTTP_200_OK
-        )
+        # K-06 publik: hanya partner terverifikasi dan field publik (T37).
+        return catalog_list(request)
 
     def post(self, request, *args, **kwargs):
         serializer = PartnerRegistrationSerializer(data=request.data, context={'request': request})
@@ -279,43 +235,6 @@ class PartnerListCreateView(APIView):
                 "errors": fields_error
             },
             status=http_status
-        )
-
-
-class PartnerDetailView(APIView):
-    """
-    Endpoint Modul 3:
-    GET /api/m3/v1/partners/{id} atau {partner_id} -> Detail dan status pendaftaran partner (M3-US3).
-    """
-    def get(self, request, pk=None, identifier=None, *args, **kwargs):
-        val = pk if pk is not None else identifier
-        partner = None
-        if val is not None:
-            if str(val).isdigit():
-                partner = Partner.objects.filter(pk=int(val)).first()
-            if not partner:
-                partner = Partner.objects.filter(partner_id__iexact=str(val)).first()
-
-        if not partner:
-            return Response(
-                {
-                    "success": False,
-                    "error": {
-                        "code": "PARTNER_NOT_FOUND",
-                        "message": "Data partner tidak ditemukan.",
-                        "fields": None
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        serializer = PartnerRegistrationSerializer(partner, context={'request': request})
-        return Response(
-            {
-                "success": True,
-                "data": serializer.data
-            },
-            status=status.HTTP_200_OK
         )
 
 

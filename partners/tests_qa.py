@@ -217,16 +217,17 @@ class TestM3US1EnhancedQA(APITestCase):
             status=Partner.StatusPendaftaran.PENDING,
             alasan_penolakan="Dokumen buram"
         )
-        detail_url = reverse('partners:partner-detail', kwargs={'pk': p.pk})
-        res = self.client.get(detail_url)
+        # T37: alasan penolakan dibaca lewat cek status pakai email usaha
+        status_url = reverse('registration-status-api')
+        res = self.client.get(status_url, {'email': p.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertIsNone(res.data['data']['rejection_reason'])
+        self.assertIsNone(res.data['data']['alasan_penolakan'])
 
         p.status = Partner.StatusPendaftaran.DITOLAK
         p.save()
-        res = self.client.get(detail_url)
+        res = self.client.get(status_url, {'email': p.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data['data']['rejection_reason'], "Dokumen buram")
+        self.assertEqual(res.data['data']['alasan_penolakan'], "Dokumen buram")
         self.assertNotIn('password_hash', res.data['data'])
 
 
