@@ -6,8 +6,9 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from .admin_api import MSG_ALASAN_PENOLAKAN_WAJIB, MSG_INVALID_TRANSITION, MSG_NOT_FOUND
-from .m1_client import M1Unavailable
+from .m1_client import M1RequestError, M1Unavailable
 from .models import Partner, PartnerStatusLog
+from .passwords import MSG_PASSWORD_RULE, decrypt_password, encrypt_password, password_rule_error
 
 ADMIN_ROLE = "admin_m3"
 ME_ADMIN = {"user_id": 7, "name": "Admin M3", "role": ADMIN_ROLE, "division": None,
@@ -24,7 +25,7 @@ def make_partner(n, status="pending", unit=1, **extra):
         alamat_usaha="a", nomor_telepon_usaha="081234567890",
         email_usaha=f"{n}@contoh.com", status=status, unit_usaha_id=unit,
         penanggung_jawab_nama=f"Pemilik {n}", penanggung_jawab_nik="3273010101010001",
-        password_hash="hash-lama",
+        password_encrypted=encrypt_password("Rahasia123"),
     )
     data.update(extra)
     return Partner.objects.create(**data)
@@ -38,6 +39,13 @@ class AdminApiTestBase(TestCase):
         self.get_me = patcher.start()
         self.addCleanup(patcher.stop)
         self.get_me.return_value = ME_ADMIN
+        # M1 POST /users dan GET /users selalu di-mock; test tidak pernah memanggil M1 asli.
+        p_create = mock.patch("partners.m1_client.create_user", return_value={"id": 501})
+        p_find = mock.patch("partners.m1_client.find_user_by_partner", return_value=None)
+        self.create_user = p_create.start()
+        self.find_user = p_find.start()
+        self.addCleanup(p_create.stop)
+        self.addCleanup(p_find.stop)
         self.client = APIClient()
         self.client.credentials(HTTP_AUTHORIZATION="Bearer token-admin")
 
@@ -94,6 +102,7 @@ class AdminListTest(AdminApiTestBase):
                     "m1_user_id", "banding_menunggu", "alasan_penolakan"):
             self.assertIn(key, item)
         self.assertNotIn("password_hash", item)
+        self.assertNotIn("password_encrypted", item)
 
     def test_filter_status_membaca_status_lama(self):
         body = self.client.get(LIST_URL, {"status": "terverifikasi"}).json()
@@ -130,7 +139,6 @@ class AdminApproveTest(AdminApiTestBase):
         body = res.json()
         self.assertEqual(body["message"], "Pendaftaran partner disetujui.")
         self.assertEqual(body["data"]["status"], "terverifikasi")
-        self.assertIsNone(body["data"]["m1_user_id"])  # menunggu akun M1
         p.refresh_from_db()
         self.assertEqual(p.status, "terverifikasi")
 
@@ -171,7 +179,7 @@ class AdminRejectTest(AdminApiTestBase):
         p.refresh_from_db()
         self.assertEqual(p.status, "ditolak")
         self.assertEqual(p.alasan_penolakan, "Foto KTP buram.")
-        self.assertIsNone(p.password_hash)
+        self.assertIsNone(p.password_encrypted)
         log = PartnerStatusLog.objects.filter(partner=p).order_by("-id").first()
         self.assertEqual(log.alasan, "Foto KTP buram.")
         self.assertEqual(log.admin_id, ME_ADMIN["user_id"])
@@ -196,3 +204,147 @@ class AdminRejectTest(AdminApiTestBase):
         self.assertEqual(res.status_code, 409)
         p.refresh_from_db()
         self.assertEqual(p.status, "terverifikasi")
+
+
+class AdminApproveM1AccountTest(AdminApiTestBase):
+    """Approve membuat akun login partner di M1 (POST /api/m1/v1/users)."""
+
+    def approve(self, p):
+        return self.client.post(f"{LIST_URL}/{p.id}/approve")
+
+    def test_akun_m1_dibuat_dan_password_dihapus(self):
+        p = make_partner("a", unit=3)
+        body = self.approve(p).json()
+        self.assertEqual(body["m1_account"], {"created": True,
+                                              "message": "Akun login partner berhasil dibuat di M1."})
+        self.assertEqual(body["data"]["m1_user_id"], 501)
+        token, payload = self.create_user.call_args.args
+        self.assertEqual(token, "token-admin")  # token admin M3 diteruskan ke M1
+        self.assertEqual(payload, {
+            "partner_id": p.id, "name": "Pemilik a", "email": "a@contoh.com",
+            "password": "Rahasia123", "role": "partner", "unit_usaha_id": 3,
+        })
+        p.refresh_from_db()
+        self.assertEqual(p.m1_user_id, 501)
+        self.assertIsNone(p.password_encrypted)
+
+    @override_settings(M3_PARTNER_DIVISION="mitra", M3_PARTNER_ROLE="partner_admin")
+    def test_role_dan_division_dari_env(self):
+        self.approve(make_partner("a"))
+        payload = self.create_user.call_args.args[1]
+        self.assertEqual((payload["role"], payload["division"]), ("partner_admin", "mitra"))
+
+    def test_m1_menolak_admin_tetap_terverifikasi(self):
+        self.create_user.side_effect = M1RequestError(403, "FORBIDDEN")
+        p = make_partner("a")
+        res = self.approve(p)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["m1_account"], {
+            "created": False, "message": "Admin M3 belum diizinkan membuat akun di M1."})
+        p.refresh_from_db()
+        self.assertEqual(p.status, "terverifikasi")
+        self.assertIsNone(p.m1_user_id)
+        self.assertEqual(decrypt_password(p.password_encrypted), "Rahasia123")  # untuk Coba Lagi
+
+    def test_m1_mati_tetap_terverifikasi(self):
+        self.create_user.side_effect = M1Unavailable()
+        p = make_partner("a")
+        body = self.approve(p).json()
+        self.assertFalse(body["m1_account"]["created"])
+        self.assertEqual(body["data"]["status"], "terverifikasi")
+        self.assertIsNone(body["data"]["m1_user_id"])
+
+    def test_m1_422_pesan_m1_diteruskan(self):
+        self.create_user.side_effect = M1RequestError(422, "VALIDATION_ERROR", "Data yang dikirim tidak valid")
+        body = self.approve(make_partner("a")).json()
+        self.assertEqual(body["m1_account"]["message"],
+                         "M1 menolak data akun partner. Data yang dikirim tidak valid")
+
+    def test_email_duplikat_ditautkan_lewat_partner_id(self):
+        self.create_user.side_effect = M1RequestError(409, "EMAIL_DUPLICATE")
+        self.find_user.return_value = {"id": 77}
+        p = make_partner("a")
+        body = self.approve(p).json()
+        self.assertEqual(body["m1_account"]["message"],
+                         "Akun partner sudah ada di M1 dan berhasil ditautkan.")
+        self.find_user.assert_called_once_with("token-admin", p.id)
+        p.refresh_from_db()
+        self.assertEqual(p.m1_user_id, 77)
+        self.assertIsNone(p.password_encrypted)
+
+    def test_email_duplikat_milik_akun_lain(self):
+        self.create_user.side_effect = M1RequestError(409, "EMAIL_DUPLICATE")
+        p = make_partner("a")
+        body = self.approve(p).json()
+        self.assertEqual(body["m1_account"], {
+            "created": False, "message": "Email usaha sudah dipakai akun lain di M1."})
+        p.refresh_from_db()
+        self.assertIsNone(p.m1_user_id)
+
+    def test_tanpa_password_tidak_memanggil_m1(self):
+        p = make_partner("a", password_encrypted=None)
+        body = self.approve(p).json()
+        self.assertFalse(body["m1_account"]["created"])
+        self.create_user.assert_not_called()
+
+
+class AdminM1AccountRetryTest(AdminApiTestBase):
+    """Tombol Coba Lagi: POST /admin/partners/{id}/m1-account."""
+
+    def retry(self, p_id):
+        return self.client.post(f"{LIST_URL}/{p_id}/m1-account")
+
+    def test_coba_lagi_berhasil(self):
+        p = make_partner("a", "terverifikasi")
+        res = self.retry(p.id)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["data"]["m1_user_id"], 501)
+
+    def test_coba_lagi_gagal_502(self):
+        self.create_user.side_effect = M1Unavailable()
+        p = make_partner("a", "terverifikasi")
+        res = self.retry(p.id)
+        self.assertEqual(res.status_code, 502)
+        self.assertEqual(res.json()["error"], {
+            "code": "M1_ACCOUNT_FAILED",
+            "message": "M1 tidak dapat dihubungi. Coba lagi beberapa saat."})
+
+    def test_coba_lagi_status_atau_akun_tidak_sesuai_409(self):
+        pending = make_partner("a", "pending")
+        sudah_ada = make_partner("b", "terverifikasi", m1_user_id=9)
+        for p in (pending, sudah_ada):
+            self.assertEqual(self.retry(p.id).status_code, 409)
+        self.create_user.assert_not_called()
+
+    def test_coba_lagi_404_dan_hanya_admin(self):
+        self.assertEqual(self.retry(9999).status_code, 404)
+        self.get_me.return_value = ME_PARTNER
+        p = make_partner("a", "terverifikasi")
+        self.assertEqual(self.retry(p.id).status_code, 403)
+
+
+@override_settings(SUPABASE_SERVICE_ROLE_KEY="kunci-uji")
+class AdminSignedUrlTest(AdminApiTestBase):
+    def test_berkas_memakai_signed_url(self):
+        make_partner("a", foto_ktp="partner_documents/ktp/a.jpg")
+        with mock.patch("partners.storage.SupabaseStorage.signed_url",
+                        return_value="https://x.supabase.co/storage/v1/object/sign/a?token=t") as signer:
+            item = self.client.get(LIST_URL).json()["data"][0]
+        self.assertEqual(item["foto_ktp_url"], "https://x.supabase.co/storage/v1/object/sign/a?token=t")
+        signer.assert_called_with("partner_documents/ktp/a.jpg")
+
+
+class PasswordRuleTest(TestCase):
+    """Aturan password M1 dan enkripsi password pendaftaran."""
+
+    def test_aturan_password_m1(self):
+        self.assertIsNone(password_rule_error("Rahasia123", emails=("a@contoh.com",)))
+        for bad in ("Pendek1", "tanpaangka", "12345678", "a1" * 37):  # 74 byte
+            self.assertEqual(password_rule_error(bad), MSG_PASSWORD_RULE, bad)
+        self.assertEqual(password_rule_error("toko1@contoh.com", emails=("Toko1@contoh.com",)),
+                         MSG_PASSWORD_RULE)
+
+    def test_enkripsi_bolak_balik_dan_tidak_berupa_teks_asli(self):
+        token = encrypt_password("Rahasia123")
+        self.assertNotIn("Rahasia123", token)
+        self.assertEqual(decrypt_password(token), "Rahasia123")

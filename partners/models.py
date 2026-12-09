@@ -34,6 +34,8 @@ class Partner(models.Model):
         blank=True
     )
     unit_usaha_id = models.IntegerField(null=True, blank=True)
+    # id akun partner di M1. Kosong = akun M1 belum dibuat ("menunggu akun M1").
+    m1_user_id = models.IntegerField(null=True, blank=True, db_index=True)
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -84,8 +86,9 @@ class Partner(models.Model):
         blank=True
     )
 
-    # Kredensial Akun (Login M1)
-    password_hash = models.CharField(max_length=255, null=True, blank=True)
+    # Password akun M1, terenkripsi (Fernet) sampai akun M1 dibuat, lalu dikosongkan.
+    # M1 meminta password asli di POST /users, jadi M3 tidak menyimpan hash.
+    password_encrypted = models.TextField(null=True, blank=True)
 
     status = models.CharField(
         max_length=20,

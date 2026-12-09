@@ -568,13 +568,16 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         # Pastikan password dan password_hash tidak bocor pada response JSON
         self.assertNotIn('password', data)
         self.assertNotIn('password_hash', data)
+        self.assertNotIn('password_encrypted', data)
 
         # Verifikasi di database
         partner = Partner.objects.get(email_usaha="berkah.mandiri@example.com")
         self.assertEqual(partner.partner_id, data['partner_id'])
         self.assertTrue(partner.partner_id.startswith('PRT-'))
         self.assertEqual(partner.status, Partner.StatusPendaftaran.PENDING)
-        self.assertTrue(check_password("PasswordAman123!", partner.password_hash))
+        # Password disimpan terenkripsi (bukan hash) sampai akun M1 dibuat (T22)
+        from partners.passwords import decrypt_password
+        self.assertEqual(decrypt_password(partner.password_encrypted), "PasswordAman123!")
 
     def test_lookup_status_by_partner_id_string(self):
         """
@@ -793,6 +796,28 @@ class PartnerValidationTask5_2TestCase(APITestCase):
             "Password minimal 8 karakter dan mengandung kombinasi huruf serta angka."
         )
 
+    def test_password_sama_dengan_email_rejected(self):
+        """Aturan M1 (T22): password tidak boleh sama dengan email."""
+        from partners.passwords import MSG_PASSWORD_RULE
+        payload = self.base_payload.copy()
+        payload["email_usaha"] = "toko99@example.com"
+        payload["password"] = "toko99@example.com"
+
+        response = self.client.post(self.v1_url, data=payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(response.data['error']['fields']['password'], MSG_PASSWORD_RULE)
+        self.assertFalse(Partner.objects.filter(email_usaha="toko99@example.com").exists())
+
+    def test_password_lebih_dari_72_byte_rejected(self):
+        """Aturan M1 (T22): password maksimal 72 byte (batas bcrypt)."""
+        payload = self.base_payload.copy()
+        payload["email_usaha"] = "pass.long@example.com"
+        payload["password"] = "Abc12345" * 10  # 80 byte
+
+        response = self.client.post(self.v1_url, data=payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertIn('password', response.data['error']['fields'])
+
     def test_password_strong_accepted(self):
         """Password kuat kombinasi huruf dan angka >= 8 karakter harus diterima."""
         from django.contrib.auth.hashers import check_password
@@ -805,4 +830,5 @@ class PartnerValidationTask5_2TestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertTrue(response.data['success'])
         partner = Partner.objects.get(email_usaha="pass.strong@example.com")
-        self.assertTrue(check_password("ArayaPartner2026", partner.password_hash))
+        from partners.passwords import decrypt_password
+        self.assertEqual(decrypt_password(partner.password_encrypted), "ArayaPartner2026")

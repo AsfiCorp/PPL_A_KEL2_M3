@@ -187,6 +187,14 @@ MESSAGE_STORAGE = 'django.contrib.messages.storage.cookie.CookieStorage'
 M1_BASE_URL = os.environ.get('M1_BASE_URL', 'https://ppl-m1-be.vercel.app')
 # Kode role admin M3 dari M1 (T17). Kosong = belum ada yang dianggap admin M3.
 M3_ADMIN_ROLE = os.environ.get('M3_ADMIN_ROLE', '')
+# Akun partner di M1 dibuat saat approve (T22) lewat POST {M1_BASE_URL}/api/m1/v1/users
+M3_PARTNER_ROLE = os.environ.get('M3_PARTNER_ROLE', 'partner')
+M3_PARTNER_DIVISION = os.environ.get('M3_PARTNER_DIVISION', '')  # dikirim hanya kalau diisi
+# Kunci Fernet untuk password_encrypted (T22). Wajib diisi di Vercel, jangan di-commit.
+M3_PASSWORD_KEY = os.environ.get('M3_PASSWORD_KEY', '')
+# Signed URL berkas KTP dan selfie dari bucket privat (T22, T36). Jangan di-commit.
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+SIGNED_URL_SECONDS = int(os.environ.get('SIGNED_URL_SECONDS', '600'))
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
