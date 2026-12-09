@@ -108,8 +108,8 @@ def registration_status(request):
     partner = None
     partner_id_param = request.GET.get('partner_id')
     if partner_id_param:
-        partner = Partner.objects.filter(partner_id=partner_id_param).first()
-        if not partner and str(partner_id_param).isdigit():
+        # Kode PRT dihapus (T18): parameter berisi nomor partner (id).
+        if str(partner_id_param).isdigit():
             partner = Partner.objects.filter(pk=int(partner_id_param)).first()
 
     if not partner:

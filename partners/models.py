@@ -1,13 +1,7 @@
 import uuid
-from django.db import models
+
 from django.conf import settings
-from django.utils import timezone
-
-
-def generate_partner_id():
-    date_str = timezone.now().strftime("%Y%m%d")
-    unique_suffix = uuid.uuid4().hex[:4].upper()
-    return f"PRT-{date_str}-{unique_suffix}"
+from django.db import models
 
 
 class Partner(models.Model):
@@ -16,23 +10,13 @@ class Partner(models.Model):
         JASA = 'Jasa', 'Jasa'
 
     class StatusPendaftaran(models.TextChoices):
+        # Empat status Sprint 2 (T18). Status adalah hasil aksi admin, bukan nama aksi.
         PENDING = 'pending', 'Menunggu Persetujuan'
-        APPROVE = 'approve', 'Disetujui'
-        ACTIVE = 'active', 'Aktif'
-        REJECT = 'reject', 'Ditolak'
-        SUSPEND = 'suspend', 'Ditangguhkan'
-        # Alias kompatibilitas
         TERVERIFIKASI = 'terverifikasi', 'Terverifikasi'
         DITOLAK = 'ditolak', 'Ditolak'
         DITANGGUHKAN = 'ditangguhkan', 'Ditangguhkan'
 
-    partner_id = models.CharField(
-        max_length=30,
-        unique=True,
-        db_index=True,
-        null=True,
-        blank=True
-    )
+    # Nomor partner = `id`. Dipakai M1 sebagai `partner_id` (kode PRT dihapus di T18).
     unit_usaha_id = models.IntegerField(null=True, blank=True)
     # id akun partner di M1. Kosong = akun M1 belum dibuat ("menunggu akun M1").
     m1_user_id = models.IntegerField(null=True, blank=True, db_index=True)
@@ -106,6 +90,9 @@ class Partner(models.Model):
         ordering = ['-created_at']
         verbose_name = 'Partner'
         verbose_name_plural = 'Partners'
+        indexes = [
+            models.Index(fields=['status', 'unit_usaha_id'], name='partners_status_unit_idx'),
+        ]
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
@@ -114,13 +101,6 @@ class Partner(models.Model):
             orig = Partner.objects.filter(pk=self.pk).values('status').first()
             if orig:
                 old_status = orig['status']
-
-        if not self.partner_id:
-            while True:
-                candidate = generate_partner_id()
-                if not Partner.objects.filter(partner_id=candidate).exists():
-                    self.partner_id = candidate
-                    break
 
         super().save(*args, **kwargs)
 
@@ -135,8 +115,8 @@ class Partner(models.Model):
             )
         elif old_status and old_status != self.status:
             alasan_text = (
-                self.alasan_penolakan if self.status in ['ditolak', 'reject']
-                else self.alasan_penangguhan if self.status in ['ditangguhkan', 'suspend']
+                self.alasan_penolakan if self.status == self.StatusPendaftaran.DITOLAK
+                else self.alasan_penangguhan if self.status == self.StatusPendaftaran.DITANGGUHKAN
                 else 'Perubahan status pendaftaran oleh sistem/admin'
             )
             PartnerStatusLog.objects.create(
@@ -148,7 +128,7 @@ class Partner(models.Model):
             )
 
     def __str__(self):
-        return f"{self.nama_usaha} [{self.partner_id}] ({self.get_status_display()})"
+        return f"{self.nama_usaha} #{self.pk} ({self.get_status_display()})"
 
 
 class PartnerStatusLog(models.Model):
@@ -172,3 +152,69 @@ class PartnerStatusLog(models.Model):
 
     def __str__(self):
         return f"Log #{self.pk} - {self.partner.nama_usaha} ({self.aksi})"
+
+
+class PartnerAppeal(models.Model):
+    """Banding partner atas penangguhan (M3-US4, dipakai T23)."""
+
+    class Status(models.TextChoices):
+        MENUNGGU = 'menunggu', 'Menunggu'
+        DITERIMA = 'diterima', 'Diterima'
+        DITOLAK = 'ditolak', 'Ditolak'
+
+    partner = models.ForeignKey(Partner, on_delete=models.CASCADE, related_name='appeals')
+    # Penangguhan yang dibanding: baris log saat partner ditangguhkan. Link banding dari
+    # email terikat ke penangguhan ini, jadi link dari penangguhan lama ditolak.
+    penangguhan_log = models.ForeignKey(
+        PartnerStatusLog, on_delete=models.SET_NULL, null=True, blank=True, related_name='appeals'
+    )
+    isi_banding = models.TextField()
+    link_bukti = models.URLField(max_length=500, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.MENUNGGU)
+    alasan_penolakan = models.TextField(null=True, blank=True)
+    admin_id = models.BigIntegerField(null=True, blank=True)  # user_id admin M3 dari /me
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'partner_appeals'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['partner', 'status'], name='appeals_partner_status_idx')]
+        constraints = [
+            # Hanya satu banding menunggu per partner (409 APPEAL_PENDING di T23).
+            models.UniqueConstraint(
+                fields=['partner'], condition=models.Q(status='menunggu'),
+                name='appeals_one_pending_per_partner',
+            ),
+        ]
+
+    def __str__(self):
+        return f"Banding #{self.pk} - {self.partner.nama_usaha} ({self.status})"
+
+
+class PartnerEventOutbox(models.Model):
+    """Antrean event ke modul lain (T24): dicoba ulang 3 kali (1, 5, 30 menit)."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Menunggu dikirim'
+        SENT = 'sent', 'Terkirim'
+        FAILED = 'failed', 'Gagal'
+
+    event_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    event_type = models.CharField(max_length=50)  # partner.approved, partner.suspended, partner.activated
+    target = models.CharField(max_length=10)      # modul penerima, contoh: M5
+    payload = models.JSONField()                  # amplop event lengkap
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_retry_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    last_error = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'partner_event_outbox'
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['status', 'next_retry_at'], name='outbox_status_retry_idx')]
+
+    def __str__(self):
+        return f"{self.event_type} -> {self.target} ({self.status})"
