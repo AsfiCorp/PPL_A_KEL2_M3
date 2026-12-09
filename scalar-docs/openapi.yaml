@@ -1,35 +1,58 @@
-openapi: 3.0.3
+openapi: 3.1.0
 
 info:
   title: Araya Business Hub - API Modul M3
+  version: 2.0.0
   description: |
-    Spesifikasi resmi API Modul M3 (Manajemen Partner) Araya Business Hub.
-    
-    Dokumentasi ini mencakup seluruh siklus pengembangan yang dikelompokkan secara tegas menjadi:
-    - [SPRINT 1] Fondasi Pendaftaran Mandiri (M3-US1), Cek Status Pendaftaran (M3-US3), dan Katalog Toko Publik (K-06).
-    - [SPRINT 2] Verifikasi Legalitas & Sinkronisasi Akun Otomatis ke Modul 1 (M3-US2), serta Penangguhan & Re-aktivasi Mitra (M3-US4).
+    Spesifikasi API Modul M3 (Manajemen Partner) Araya Business Hub. Mengikuti Panduan API Bersama v1.0.
 
-    Semua respons memakai amplop standar `success` / `data` / `error`; daftar menambah `meta` pagination.
-    Endpoint publik ditandai dengan `security: []`.
-  version: 1.0.0
+    **Isi dokumen ini**
+    - **[SPRINT 1]** Pendaftaran partner (M3-US1), cek status pendaftaran (M3-US3), dan katalog partner untuk modul lain (K-06).
+    - **[SPRINT 2]** Verifikasi pendaftaran (M3-US2), penangguhan, banding, dan pengaktifan kembali (M3-US4), ringkasan untuk dashboard M2 (K-03), status partner untuk `guard.js` di halaman M4, dan event ke M5.
+
+    **Status implementasi.** Endpoint Sprint 2 adalah kontrak yang dikerjakan di Sprint 2 (7 Desember 2026 – 9 Januari 2027). Nomor task tercantum di tiap endpoint. Perubahan pada endpoint Sprint 1 (field publik K-06, kode PRT dihapus, cek status lewat email) dikerjakan di T37.
+
+    **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`. Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
+
+    **Perubahan dari versi 1.0.0**
+    - Kode `PRT-...` dihapus. `id` partner di M3 dipakai juga sebagai `partner_id` di M1, M4, dan M5.
+    - K-06 hanya mengirim field publik berbahasa Inggris. NIK, tanggal lahir, foto KTP, dan selfie tidak lagi dikirim.
+    - Cek status pendaftaran memakai `GET /registrations?email=`.
+    - `POST /admin/partners/{id}/verify` diganti `/approve` dan `/reject`. `/reactivate` diganti `/activate`. Nama aksi mengikuti daftar aksi di Kelola Akses M1.
+    - Penangguhan wajib disertai alasan. Pengaktifan kembali hanya bisa setelah partner mengajukan banding.
+    - M4 tidak menerima event. Halaman partner M4 memasang script `guard.js` milik M3 yang memanggil `GET /partners/me/status`.
+
+    **Aturan umum**
+    - Semua respons memakai amplop `success` / `data` / `error`. Daftar menambah `meta` paginasi.
+    - `error.code` ditulis HURUF_BESAR. `error.fields` hanya ada di 422.
+    - Tanggal memakai ISO 8601 dengan offset `+07:00`.
+    - Endpoint publik ditandai `security: []`.
 
 servers:
+  - url: https://araya-business-hub-m3.vercel.app/api/m3/v1
+    description: Server M3 di Vercel
   - url: http://127.0.0.1:8000/api/m3/v1
-    description: Server Lokal Pengujian (Development)
-  - url: https://mochammadharifitrian.pythonanywhere.com/api/m3/v1
-    description: Server Staging / Produksi (PythonAnywhere)
+    description: Server lokal
 
 tags:
   - name: "[SPRINT 1] Pendaftaran Partner (M3-US1)"
-    description: Pendaftaran calon partner mandiri dengan unggah berkas identitas (KTP & Selfie) dan pembuatan kode unik partner_id (PRT-YYYYMMDD-XXXX).
+    description: Pendaftaran mandiri calon partner, dengan unggah foto KTP dan swafoto. Status awal `pending`.
   - name: "[SPRINT 1] Status Pendaftaran (M3-US3)"
-    description: Pelacakan status pendaftaran partner (pending, terverifikasi, ditolak) dan alasan penolakan secara publik.
+    description: Calon partner mengecek status pendaftaran memakai email usaha.
   - name: "[SPRINT 1] Katalog Partner (K-06)"
-    description: Penyediaan data partner terverifikasi untuk konsumsi Modul 4 dan Modul 5.
+    description: Data partner `terverifikasi` untuk katalog M5. Hanya field publik.
   - name: "[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"
-    description: Dashboard dan aksi verifikasi oleh Administrator (Setujui / Tolak dengan alasan), serta sinkronisasi otomatis akun ke Modul 1.
-  - name: "[SPRINT 2] Tata Kelola & Penangguhan Partner (M3-US4)"
-    description: Penangguhan (suspend) partner bermasalah dengan alasan wajib, dan re-aktivasi partner yang telah memenuhi syarat.
+    description: Admin M3 menyetujui atau menolak pendaftaran. Saat disetujui, akun login partner dibuat di M1.
+  - name: "[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"
+    description: Admin M3 menangguhkan partner dengan alasan, lalu mengaktifkannya kembali setelah ada banding.
+  - name: "[SPRINT 2] Banding Partner (M3-US4)"
+    description: Partner yang ditangguhkan mengajukan banding dari layar penangguhan di M4 (sudah login) atau dari link di email penangguhan (tanpa login). Admin M3 membaca dan menolak banding.
+  - name: "[SPRINT 2] Status Partner untuk M4 (M3-US4)"
+    description: |
+      Dipanggil script `/m3/static/partners/guard.js` buatan M3. M4 hanya memasang satu baris `<script src="/m3/static/partners/guard.js" defer></script>` di layout halaman partner.
+      Kalau partner `ditangguhkan`, script menutup halaman M4 dengan layar penangguhan berisi alasan dan tombol Ajukan Banding. M4 tidak membuat tampilan, logika, atau penerima event.
+  - name: "[SPRINT 2] Ringkasan Dashboard (K-03)"
+    description: Jumlah partner per status untuk dashboard M2. Hanya angka, tanpa data pribadi.
 
 security:
   - bearerAuth: []
@@ -40,50 +63,155 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Token JWT dari Modul 1 (berlaku 8 jam, memuat role "admin" atau "partner")
+      description: |
+        Token login dari M1 (disimpan browser di `auth_session`, berlaku 8 jam). M3 mengecek token lewat `GET /api/m1/v1/me` dengan cache 5 menit.
+        Admin M3 dikenali dari `role` di `/me` (kode role admin M3 dari M1). Permission `m3.partners.*` dan `m3.appeals.*` dipakai setelah `/me` mengirim daftar permission.
     serviceKey:
       type: apiKey
       in: header
       name: X-Service-Key
-      description: Kunci modul untuk komunikasi antarmodul tanpa pengguna
+      description: Kunci modul untuk panggilan antarmodul tanpa pengguna, misalnya M2 ke K-03 atau M3 mengirim event ke M5.
+
+  parameters:
+    PartnerId:
+      name: id
+      in: path
+      required: true
+      description: Nomor partner di M3. Sama dengan `partner_id` di M1.
+      schema:
+        type: integer
+        example: 1
+    AppealId:
+      name: id
+      in: path
+      required: true
+      description: Nomor banding.
+      schema:
+        type: integer
+        example: 7
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+    PerPage:
+      name: per_page
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 20
+        minimum: 1
+        maximum: 100
+    UnitUsahaId:
+      name: unit_usaha_id
+      in: query
+      required: false
+      description: ID unit usaha dari M2.
+      schema:
+        type: integer
+
+  responses:
+    Unauthenticated:
+      description: Token tidak ada, tidak valid, kedaluwarsa, atau sudah logout
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: UNAUTHENTICATED
+              message: Silakan login terlebih dahulu.
+    Forbidden:
+      description: Login sah, tetapi bukan admin M3
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: FORBIDDEN
+              message: Anda tidak memiliki akses ke halaman ini.
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: NOT_FOUND
+              message: Data partner tidak ditemukan.
+    InvalidTransition:
+      description: Status partner tidak sesuai untuk aksi ini
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: INVALID_STATUS_TRANSITION
+              message: Status partner tidak sesuai untuk aksi ini.
+    ValidationError:
+      description: Isian wajib kosong atau tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    M1Unavailable:
+      description: M1 tidak bisa dihubungi saat mengecek token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: M1_UNAVAILABLE
+              message: Layanan login sedang tidak dapat dihubungi. Coba lagi beberapa saat.
 
   schemas:
     Error:
       type: object
-      required:
-        - success
-        - error
+      required: [success, error]
       properties:
         success:
           type: boolean
           example: false
         error:
           type: object
-          required:
-            - code
-            - message
+          required: [code, message]
           properties:
             code:
               type: string
+              description: |
+                Kode error yang dipakai M3:
+                `VALIDATION_ERROR` (422), `EMAIL_INVALID` (422), `EMAIL_DUPLICATE` (409), `NIK_DUPLICATE` (409),
+                `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
+                `INVALID_STATUS_TRANSITION` (409), `APPEAL_PENDING` (409), `M1_UNAVAILABLE` (503).
               example: VALIDATION_ERROR
             message:
               type: string
+              description: Pesan untuk pengguna, sama dengan teks yang disepakati di AC dan T14.
               example: Isian tidak lolos validasi. Periksa kelengkapan data.
             fields:
-              type: object
-              nullable: true
+              type: [object, "null"]
+              description: Hanya ada di 422. Nama field dan pesannya.
               additionalProperties:
                 type: string
               example:
-                penanggung_jawab_nik: NIK penanggung jawab harus tepat 16 digit angka.
+                alasan_penolakan: Alasan penolakan wajib diisi.
 
     PaginationMeta:
       type: object
-      required:
-        - page
-        - per_page
-        - total
-        - total_pages
+      required: [page, per_page, total, total_pages]
       properties:
         page:
           type: integer
@@ -98,29 +226,128 @@ components:
           type: integer
           example: 3
 
-    PartnerData:
+    PartnerStatus:
+      type: string
+      enum: [pending, terverifikasi, ditolak, ditangguhkan]
+      description: Empat status partner. Status adalah hasil aksi admin, bukan nama aksi.
+      example: terverifikasi
+
+    PublicPartner:
       type: object
-      required:
-        - id
-        - partner_id
-        - nama_usaha
-        - kategori_usaha
-        - status
+      description: Field publik K-06 (bahasa Inggris, sesuai Panduan API Bersama). Data pribadi tidak pernah dikirim.
+      required: [id, name, category, status]
+      properties:
+        id:
+          type: integer
+          description: Nomor partner. Dipakai M1 sebagai `partner_id`.
+          example: 1
+        user_id:
+          type: [integer, "null"]
+          description: ID akun partner di M1. `null` selama akun M1 belum dibuat.
+          example: 41
+        unit_usaha_id:
+          type: [integer, "null"]
+          example: 1
+        name:
+          type: string
+          example: Toko Roti Barokah
+        category:
+          type: string
+          enum: [Produk, Jasa]
+          example: Produk
+        description:
+          type: string
+          example: Menjual aneka roti tawar dan kue basah tradisional.
+        address:
+          type: string
+          example: Jl. Lengkong Besar No. 45, Bandung
+        phone:
+          type: string
+          example: "081234567890"
+        email:
+          type: string
+          format: email
+          example: roti.barokah@example.com
+        logo_url:
+          type: [string, "null"]
+          format: uri
+          description: Dari foto profil usaha. Nama field dikonfirmasi ke M5.
+          example: https://example.com/partner_profiles/profil.png
+        status:
+          type: string
+          enum: [terverifikasi]
+          example: terverifikasi
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-11-08T10:00:00+07:00"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-08T10:30:00+07:00"
+
+    RegistrationResult:
+      type: object
+      description: Hasil pendaftaran. Password, NIK, dan berkas tidak dikirim balik.
+      properties:
+        id:
+          type: integer
+          example: 12
+        nama_usaha:
+          type: string
+          example: Toko Roti Barokah
+        kategori_usaha:
+          type: string
+          enum: [Produk, Jasa]
+          example: Produk
+        unit_usaha_id:
+          type: [integer, "null"]
+          example: 1
+        email_usaha:
+          type: string
+          format: email
+          example: roti.barokah@example.com
+        status:
+          $ref: '#/components/schemas/PartnerStatus'
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-08T09:00:00+07:00"
+
+    RegistrationStatus:
+      type: object
+      description: Status pendaftaran untuk calon partner. Tanpa NIK, berkas, atau data pribadi lain.
+      properties:
+        nama_usaha:
+          type: string
+          example: Toko Roti Barokah
+        status:
+          $ref: '#/components/schemas/PartnerStatus'
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-08T09:00:00+07:00"
+        alasan_penolakan:
+          type: [string, "null"]
+          example: Foto KTP buram dan tidak terbaca.
+        alasan_penangguhan:
+          type: [string, "null"]
+          example: null
+
+    AdminPartner:
+      type: object
+      description: Data lengkap partner untuk admin M3. Endpoint internal, jadi nama field tetap bahasa Indonesia.
       properties:
         id:
           type: integer
           example: 1
-        partner_id:
-          type: string
-          example: PRT-20261108-A9F2
         unit_usaha_id:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           example: 1
-        user_id:
-          type: integer
-          nullable: true
-          example: 42
+        m1_user_id:
+          type: [integer, "null"]
+          description: ID akun partner di M1. `null` berarti akun M1 belum dibuat (ditampilkan "menunggu akun M1").
+          example: 41
         nama_usaha:
           type: string
           example: Toko Roti Barokah
@@ -147,37 +374,39 @@ components:
         penanggung_jawab_nik:
           type: string
           example: "3201234567890001"
-        profil_usaha:
+        tempat_lahir:
           type: string
-          format: uri
-          nullable: true
-          example: https://server-bersama/media/partner_profiles/profil.png
-        foto_ktp:
+          example: Bandung
+        tanggal_lahir:
           type: string
+          format: date
+          example: "1990-05-15"
+        foto_ktp_url:
+          type: [string, "null"]
           format: uri
-          nullable: true
-          example: https://server-bersama/media/partner_documents/ktp/foto.jpg
-        foto_memegang_ktp:
-          type: string
+          description: Signed URL berumur pendek dari bucket privat (T36).
+          example: https://example.supabase.co/storage/v1/object/sign/partner-documents/ktp/foto.jpg?token=...
+        foto_memegang_ktp_url:
+          type: [string, "null"]
           format: uri
-          nullable: true
-          example: https://server-bersama/media/partner_documents/selfie/selfie.jpg
+          description: Signed URL berumur pendek dari bucket privat (T36).
+          example: https://example.supabase.co/storage/v1/object/sign/partner-documents/selfie/selfie.jpg?token=...
+        profil_usaha_url:
+          type: [string, "null"]
+          format: uri
+          example: https://example.com/partner_profiles/profil.png
         status:
-          type: string
-          enum: [pending, terverifikasi, ditolak, ditangguhkan]
-          example: pending
+          $ref: '#/components/schemas/PartnerStatus'
         alasan_penolakan:
-          type: string
-          nullable: true
-          example: Foto KTP buram dan tidak terbaca.
-        rejection_reason:
-          type: string
-          nullable: true
-          example: Foto KTP buram dan tidak terbaca.
+          type: [string, "null"]
+          example: null
         alasan_penangguhan:
-          type: string
-          nullable: true
-          example: Partner dilaporkan menjual produk tidak sesuai standar.
+          type: [string, "null"]
+          example: null
+        banding_menunggu:
+          type: boolean
+          description: Ada banding berstatus `menunggu`. Tombol Aktifkan Kembali hanya aktif kalau `true`.
+          example: false
         created_at:
           type: string
           format: date-time
@@ -185,79 +414,189 @@ components:
         updated_at:
           type: string
           format: date-time
-          example: "2026-11-08T10:00:00+07:00"
+          example: "2026-12-08T10:30:00+07:00"
 
-    PartnerSingleResponse:
+    Appeal:
       type: object
-      required:
-        - success
-        - message
-        - data
       properties:
-        success:
-          type: boolean
-          example: true
-        message:
+        id:
+          type: integer
+          example: 7
+        partner_id:
+          type: integer
+          example: 1
+        nama_usaha:
           type: string
-          example: Data partner berhasil diambil.
-        data:
-          $ref: '#/components/schemas/PartnerData'
-
-    PartnerListResponse:
-      type: object
-      required:
-        - success
-        - message
-        - data
-        - meta
-      properties:
-        success:
-          type: boolean
-          example: true
-        message:
+          example: Toko Roti Barokah
+        isi_banding:
           type: string
-          example: Daftar partner berhasil diambil.
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/PartnerData'
-        meta:
-          $ref: '#/components/schemas/PaginationMeta'
-
-    AdminVerifyRequest:
-      type: object
-      required:
-        - action
-      properties:
-        action:
+          example: Keluhan pelanggan sudah kami tindak lanjuti dan pengembalian dana sudah selesai.
+        link_bukti:
+          type: [string, "null"]
+          format: uri
+          example: https://drive.google.com/file/d/contoh
+        status:
           type: string
-          enum: [approve, reject]
-          example: approve
+          enum: [menunggu, diterima, ditolak]
+          example: menunggu
         alasan_penolakan:
+          type: [string, "null"]
+          example: null
+        admin_id:
+          type: [integer, "null"]
+          description: "`user_id` admin M3 dari `/me` yang memproses banding."
+          example: null
+        created_at:
           type: string
-          example: Foto KTP tidak jelas dan NIK tidak valid.
+          format: date-time
+          example: "2026-12-09T08:15:00+07:00"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-09T08:15:00+07:00"
 
-    AdminSuspendRequest:
+    AppealForm:
       type: object
-      required:
-        - alasan_penangguhan
+      description: Isi halaman `/m3/banding`.
       properties:
-        alasan_penangguhan:
+        partner_id:
+          type: integer
+          example: 1
+        nama_usaha:
           type: string
-          example: Terdapat keluhan berulang terkait kualitas layanan.
+          example: Toko Roti Barokah
+        status:
+          $ref: '#/components/schemas/PartnerStatus'
+        alasan_penangguhan:
+          type: [string, "null"]
+          example: Terdapat keluhan berulang terkait pesanan yang tidak dikirim.
+        banding_terakhir:
+          oneOf:
+            - $ref: '#/components/schemas/Appeal'
+            - type: "null"
+
+    M1AccountResult:
+      type: object
+      description: Hasil pembuatan akun login partner di M1.
+      properties:
+        created:
+          type: boolean
+          description: "`true` kalau akun M1 sudah ada atau baru dibuat. `false` berarti partner masih \"menunggu akun M1\"."
+          example: true
+        message:
+          type: string
+          description: |
+            Salah satu pesan berikut:
+            - Akun login partner berhasil dibuat di M1.
+            - Akun partner sudah ada di M1 dan berhasil ditautkan.
+            - Akun login partner sudah ada di M1.
+            - Admin M3 belum diizinkan membuat akun di M1.
+            - Email usaha sudah dipakai akun lain di M1.
+            - M1 menolak data akun partner.
+            - M1 tidak dapat dihubungi. Coba lagi beberapa saat.
+            - Password partner tidak tersedia (pesan lengkap dari M3).
+          example: Akun login partner berhasil dibuat di M1.
+
+    SuccessMessage:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Berhasil.
+
+    PartnerAccessStatus:
+      type: object
+      description: Status partner yang sedang login, untuk `guard.js` di halaman M4.
+      required: [partner_id, nama_usaha, status, boleh_beraktivitas, appeal_url]
+      properties:
+        partner_id:
+          type: integer
+          example: 1
+        nama_usaha:
+          type: string
+          example: Toko Roti Barokah
+        status:
+          $ref: '#/components/schemas/PartnerStatus'
+        boleh_beraktivitas:
+          type: boolean
+          description: "`true` hanya kalau status `terverifikasi`. Kalau `false`, `guard.js` menutup halaman M4."
+          example: false
+        alasan_penangguhan:
+          type: [string, "null"]
+          example: Terdapat keluhan berulang terkait pesanan yang tidak dikirim.
+        status_banding:
+          type: [string, "null"]
+          enum: [belum_ada, menunggu, ditolak, null]
+          description: "`null` kalau partner tidak ditangguhkan."
+          example: menunggu
+        appeal_url:
+          type: string
+          description: Path halaman banding, tanpa token.
+          example: /m3/banding
+
+    PartnerEventEnvelope:
+      type: object
+      description: Envelope event sesuai Panduan API Bersama bab 5 (sama dengan yang dipakai M4 dan M5). M3 hanya mengirimnya ke M5.
+      required: [event_id, event_type, source_module, occurred_at, payload]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          description: Dibuat dengan uuid4. Penerima mengabaikan `event_id` yang sudah pernah diterima.
+          example: 8f3a1b2c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+        event_type:
+          type: string
+          enum: [partner.approved, partner.suspended, partner.activated]
+          example: partner.suspended
+        source_module:
+          type: string
+          example: M3
+        occurred_at:
+          type: string
+          format: date-time
+          example: "2026-12-08T10:30:00+07:00"
+        recipient_role:
+          type: [string, "null"]
+          example: null
+        payload:
+          type: object
+          description: Tanpa NIK atau data pribadi lain.
+          properties:
+            partner_id:
+              type: integer
+              example: 1
+            user_id:
+              type: [integer, "null"]
+              example: 41
+            unit_usaha_id:
+              type: [integer, "null"]
+              example: 1
+            name:
+              type: string
+              example: Toko Roti Barokah
+            category:
+              type: string
+              enum: [Produk, Jasa]
+              example: Produk
+            status:
+              $ref: '#/components/schemas/PartnerStatus'
 
 paths:
 
   # =========================================================================
-  # [SPRINT 1] ENDPOINTS
+  # [SPRINT 1] PENDAFTARAN, STATUS, DAN KATALOG
   # =========================================================================
 
   /partners:
     post:
-      tags:
-        - "[SPRINT 1] Pendaftaran Partner (M3-US1)"
-      summary: Pendaftaran Mandiri Calon Partner Baru (M3-US1)
-      description: Endpoint publik pendaftaran mandiri calon partner dengan upload dokumen legalitas dan pembuatan kode unik partner_id (PRT-YYYYMMDD-XXXX). Status awal otomatis pending.
+      tags: ["[SPRINT 1] Pendaftaran Partner (M3-US1)"]
+      summary: Daftar sebagai partner (M3-US1)
+      description: |
+        Calon partner mendaftar tanpa login. Status awal `pending`.
+        Password memakai aturan M1: minimal 8 karakter, maksimal 72 byte, berisi huruf dan angka, tidak sama dengan email. Password disimpan terenkripsi sampai akun M1 dibuat, lalu dihapus.
       security: []
       requestBody:
         required: true
@@ -272,6 +611,11 @@ paths:
                 - alamat_usaha
                 - nomor_telepon_usaha
                 - email_usaha
+                - password
+                - penanggung_jawab_nama
+                - penanggung_jawab_nik
+                - foto_ktp
+                - foto_memegang_ktp
               properties:
                 nama_usaha:
                   type: string
@@ -282,6 +626,7 @@ paths:
                   example: Produk
                 unit_usaha_id:
                   type: integer
+                  description: ID unit usaha dari M2.
                   example: 1
                 deskripsi_usaha:
                   type: string
@@ -299,12 +644,13 @@ paths:
                 password:
                   type: string
                   format: password
-                  example: RahasiaBudi2026
+                  example: contohPassword123
                 penanggung_jawab_nama:
                   type: string
                   example: Budi Santoso
                 penanggung_jawab_nik:
                   type: string
+                  description: Tepat 16 digit angka.
                   example: "3201234567890001"
                 tempat_lahir:
                   type: string
@@ -324,278 +670,928 @@ paths:
                   format: binary
       responses:
         '201':
-          description: Pendaftaran berhasil, status pending
+          description: Pendaftaran tersimpan dengan status `pending`
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PartnerSingleResponse'
-        '400':
-          description: Permintaan tidak valid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Pendaftaran partner berhasil dikirim dan menunggu verifikasi.
+                  data:
+                    $ref: '#/components/schemas/RegistrationResult'
         '409':
-          description: Email usaha sudah terdaftar
+          description: Email usaha (`EMAIL_DUPLICATE`) atau NIK (`NIK_DUPLICATE`) sudah terdaftar
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: EMAIL_DUPLICATE
+                  message: Email sudah terdaftar.
         '422':
-          description: Galat validasi field khusus (NIK tidak 16 digit, file bukan gambar, format email salah)
+          description: Isian wajib kosong (`VALIDATION_ERROR`) atau format email salah (`EMAIL_INVALID`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: EMAIL_INVALID
+                  message: Format email tidak valid.
+                  fields:
+                    email_usaha: Format email tidak valid.
 
     get:
-      tags:
-        - "[SPRINT 1] Katalog Partner (K-06)"
-      summary: Daftar Katalog Partner Terverifikasi (K-06)
-      description: Endpoint publik etalase partner terverifikasi untuk konsumsi Modul 5 (Katalog Publik) dan verifikasi hak jual Modul 4.
+      tags: ["[SPRINT 1] Katalog Partner (K-06)"]
+      summary: Daftar partner terverifikasi (K-06)
+      description: |
+        Dipakai M5 untuk katalog. Selalu hanya partner `terverifikasi`, jadi partner yang ditangguhkan otomatis hilang.
+        Nama parameter sama dengan yang dikirim M5, sehingga M5 cukup meneruskannya. Alamat dengan atau tanpa garis miring akhir sama-sama diterima.
+        Diamankan di T37: sebelumnya endpoint ini mengirim NIK dan berkas, dan `?status=pending` menampilkan semua pendaftar.
       security: []
       parameters:
         - name: status
           in: query
           required: false
+          description: Hanya boleh `terverifikasi`. Nilai lain dijawab 400.
           schema:
             type: string
             enum: [terverifikasi]
             default: terverifikasi
-        - name: unit_usaha_id
-          in: query
-          required: false
-          schema:
-            type: integer
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 1
-        - name: per_page
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 20
         - name: q
           in: query
           required: false
+          description: Cari di nama usaha, deskripsi, atau alamat.
           schema:
             type: string
+        - $ref: '#/components/parameters/UnitUsahaId'
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [Produk, Jasa]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
-          description: Berhasil mengambil daftar partner terverifikasi
+          description: Daftar partner terverifikasi (daftar kosong tetap 200)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PartnerListResponse'
-
-  /partners/{id}:
-    get:
-      tags:
-        - "[SPRINT 1] Status Pendaftaran (M3-US3)"
-      summary: Detail dan Pelacakan Status Pendaftaran Terkini (M3-US3)
-      description: Menampilkan status pendaftaran terkini beserta alasan penolakan bila status ditolak. Mendukung pencarian via ID numerik maupun string partner_id (PRT-...).
-      security: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            example: PRT-20261108-A9F2
-      responses:
-        '200':
-          description: Berhasil mengambil detail partner dan status
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PartnerSingleResponse'
-        '404':
-          description: Data partner tidak ditemukan
+                type: object
+                required: [success, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicPartner'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          description: Nilai `status` selain `terverifikasi`
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /partners/{id}:
+    get:
+      tags: ["[SPRINT 1] Katalog Partner (K-06)"]
+      summary: Detail partner terverifikasi (K-06)
+      description: |
+        Dipakai M5 untuk detail partner. Dicari lewat `id` (integer) saja.
+        Partner yang tidak `terverifikasi` dijawab 404, artinya partner tidak boleh tampil atau beraktivitas.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Detail partner terverifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/PublicPartner'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /registrations:
+    get:
+      tags: ["[SPRINT 1] Status Pendaftaran (M3-US3)"]
+      summary: Cek status pendaftaran lewat email usaha (M3-US3)
+      description: |
+        Menggantikan cek status lewat kode PRT (tindakan retro Sprint 1, T37). Dipakai juga oleh form pendaftaran untuk mengecek apakah email sudah terdaftar (T39).
+      security: []
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema:
+            type: string
+            format: email
+            example: roti.barokah@example.com
+      responses:
+        '200':
+          description: Status pendaftaran ditemukan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/RegistrationStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
   # =========================================================================
-  # [SPRINT 2] ENDPOINTS
+  # [SPRINT 2] VERIFIKASI PENDAFTARAN (M3-US2)
   # =========================================================================
 
   /admin/partners:
     get:
-      tags:
-        - "[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"
-      summary: Daftar Seluruh Partner untuk Administrator (M3-US2)
-      description: Menampilkan seluruh daftar partner yang mendaftar beserta status pendaftarannya untuk ditinjau oleh Admin.
-      security:
-        - bearerAuth: []
+      tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
+      summary: Daftar semua partner untuk admin (M3-US2, M3-US4)
+      description: |
+        Dipakai halaman Verifikasi (`/m3/verifikasi`) dan Kelola Partner (`/m3/kelola-partner`). Berkas KTP dan swafoto dikirim sebagai signed URL berumur pendek.
+        Permission: `m3.partners.view`. Dikerjakan di T22.
       parameters:
         - name: status
           in: query
           required: false
           schema:
+            $ref: '#/components/schemas/PartnerStatus'
+        - name: q
+          in: query
+          required: false
+          description: Cari di nama usaha, email usaha, atau nama penanggung jawab.
+          schema:
             type: string
-            enum: [pending, terverifikasi, ditolak, ditangguhkan]
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 1
-        - name: per_page
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 20
+        - $ref: '#/components/parameters/UnitUsahaId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
-          description: Berhasil mengambil daftar partner
+          description: Daftar partner
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PartnerListResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminPartner'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          description: Nilai `status` atau `unit_usaha_id` tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: BAD_REQUEST
+                  message: "Status harus salah satu dari: pending, terverifikasi, ditolak, ditangguhkan."
         '401':
-          description: Tidak terautentikasi
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: Akses ditolak (Bukan Administrator)
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /admin/partners/{id}/approve:
+    post:
+      tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
+      summary: Setujui pendaftaran (M3-US2 AC-1, AC-4)
+      description: |
+        `pending` → `terverifikasi`. Setelah itu M3 membuat akun login partner di M1 lewat `POST /api/m1/v1/users`, memakai token admin M3 yang sedang login.
+        Kalau M1 gagal atau tidak bisa dihubungi, status tetap `terverifikasi` dan `m1_user_id` bernilai `null` (ditampilkan "menunggu akun M1").
+        Hasil pembuatan akun dikirim di field `m1_account`. Kalau `created` bernilai `false`, admin bisa mencoba lagi lewat `POST /admin/partners/{id}/m1-account`.
+        Mengirim event `partner.approved` ke M5. Permission: `m3.partners.approve`. Dikerjakan di T22.
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Pendaftaran disetujui
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Pendaftaran partner disetujui.
+                  data:
+                    $ref: '#/components/schemas/AdminPartner'
+                  m1_account:
+                    $ref: '#/components/schemas/M1AccountResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
 
-  /admin/partners/{id}/verify:
+  /admin/partners/{id}/reject:
     post:
-      tags:
-        - "[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"
-      summary: Eksekusi Keputusan Persetujuan atau Penolakan Partner (M3-US2)
-      description: Administrator menyetujui (approve) atau menolak (reject) pendaftaran partner. Jika disetujui, akun otomatis disinkronkan ke Modul 1. Jika ditolak, alasan wajib diisi.
-      security:
-        - bearerAuth: []
+      tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
+      summary: Tolak pendaftaran dengan alasan (M3-US2 AC-2, AC-5)
+      description: |
+        `pending` → `ditolak`. Alasan wajib dan tampil di halaman cek status. Password yang tersimpan dihapus.
+        Permission: `m3.partners.reject`. Dikerjakan di T22.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 1
+        - $ref: '#/components/parameters/PartnerId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminVerifyRequest'
+              type: object
+              required: [alasan_penolakan]
+              properties:
+                alasan_penolakan:
+                  type: string
+                  example: Foto KTP buram dan tidak terbaca.
       responses:
         '200':
-          description: Keputusan verifikasi berhasil diproses
+          description: Pendaftaran ditolak
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PartnerSingleResponse'
-        '400':
-          description: Permintaan tidak valid (misal alasan penolakan belum diisi)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Pendaftaran partner ditolak.
+                  data:
+                    $ref: '#/components/schemas/AdminPartner'
         '401':
-          description: Autentikasi gagal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: Akses ditolak
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Partner tidak ditemukan
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+        '422':
+          description: Alasan penolakan belum diisi
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Alasan penolakan wajib diisi.
+                  fields:
+                    alasan_penolakan: Alasan penolakan wajib diisi.
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /admin/partners/{id}/m1-account:
+    post:
+      tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
+      summary: Coba lagi pembuatan akun M1 (M3-US2)
+      description: |
+        Dipakai kalau saat approve akun M1 gagal dibuat (`m1_user_id` masih `null`). M3 memanggil lagi `POST /api/m1/v1/users` dengan token admin yang sedang login.
+        Hanya untuk partner `terverifikasi` atau `ditangguhkan` yang belum punya akun M1. Kalau email sudah terdaftar di M1, akun yang ada ditautkan.
+        Tanpa body. Dikerjakan di T22.
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Akun M1 berhasil dibuat atau ditautkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Akun login partner berhasil dibuat di M1.
+                  data:
+                    $ref: '#/components/schemas/AdminPartner'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Status bukan `terverifikasi`/`ditangguhkan`, atau partner sudah punya akun M1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: INVALID_STATUS_TRANSITION
+                  message: Status partner tidak sesuai untuk aksi ini.
+        '502':
+          description: M1 gagal membuat akun. Pesan berisi alasan dari `M1AccountResult.message`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: M1_ACCOUNT_FAILED
+                  message: M1 tidak dapat dihubungi. Coba lagi beberapa saat.
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  # =========================================================================
+  # [SPRINT 2] PENANGGUHAN, BANDING, PENGAKTIFAN KEMBALI (M3-US4)
+  # =========================================================================
 
   /admin/partners/{id}/suspend:
     post:
-      tags:
-        - "[SPRINT 2] Tata Kelola & Penangguhan Partner (M3-US4)"
-      summary: Penangguhan (Suspend) Partner Terverifikasi (M3-US4)
-      description: Administrator membekukan akun partner bermasalah dengan alasan wajib. Toko disembunyikan dari katalog Modul 5 dan hak jual di Modul 4 dinonaktifkan.
-      security:
-        - bearerAuth: []
+      tags: ["[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"]
+      summary: Tangguhkan partner (M3-US4 AC-1, AC-7)
+      description: |
+        `terverifikasi` → `ditangguhkan`. Alasan wajib diisi.
+        Akun M1 partner tidak diubah: partner tetap bisa login. Lewat event `partner.suspended`, M5 menyembunyikan toko. Di halaman M4, `guard.js` membaca `GET /partners/me/status` dan menutup halaman dengan layar penangguhan.
+        Partner menerima email berisi alasan dan tombol Ajukan Banding. Email yang gagal tidak membatalkan penangguhan.
+        Permission: `m3.partners.suspend`. Dikerjakan di T23.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 1
+        - $ref: '#/components/parameters/PartnerId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminSuspendRequest'
+              type: object
+              required: [alasan_penangguhan]
+              properties:
+                alasan_penangguhan:
+                  type: string
+                  description: Alasan penangguhan. Dikirim ke partner lewat email dan tampil di halaman banding.
+                  example: Terdapat keluhan berulang terkait pesanan yang tidak dikirim.
       responses:
         '200':
-          description: Partner berhasil ditangguhkan
+          description: Partner ditangguhkan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PartnerSingleResponse'
-        '400':
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Partner ditangguhkan.
+                  data:
+                    $ref: '#/components/schemas/AdminPartner'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+        '422':
           description: Alasan penangguhan belum diisi
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Alasan penangguhan wajib diisi.
+                  fields:
+                    alasan_penangguhan: Alasan penangguhan wajib diisi.
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /admin/partners/{id}/activate:
+    post:
+      tags: ["[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"]
+      summary: Aktifkan kembali partner setelah banding (M3-US4 AC-2, AC-5)
+      description: |
+        Hanya bisa kalau partner punya banding berstatus `menunggu`. Banding ditandai `diterima`, lalu `ditangguhkan` → `terverifikasi`.
+        Partner menerima email, dan event `partner.activated` membuat toko tampil lagi di M5. Layar penangguhan di M4 hilang karena `GET /partners/me/status` menjawab `boleh_beraktivitas: true`.
+        Tanpa banding yang menunggu dijawab 409. Permission: `m3.partners.activate`. Dikerjakan di T23.
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Partner aktif kembali
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Partner diaktifkan kembali.
+                  data:
+                    $ref: '#/components/schemas/AdminPartner'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: Akses ditolak
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Partner tidak `ditangguhkan`, atau belum ada banding yang menunggu
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: INVALID_STATUS_TRANSITION
+                  message: Partner belum mengajukan banding.
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
 
-  /admin/partners/{id}/reactivate:
+  /admin/partners/{id}/emails:
     post:
-      tags:
-        - "[SPRINT 2] Tata Kelola & Penangguhan Partner (M3-US4)"
-      summary: Mengaktifkan Kembali Partner yang Ditangguhkan (M3-US4)
-      description: Administrator mengaktifkan kembali partner yang telah menyelesaikan masalahnya sehingga kembali tampil di platform.
-      security:
-        - bearerAuth: []
+      tags: ["[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"]
+      summary: Kirim ulang email penangguhan
+      description: |
+        Dipakai kalau partner kehilangan email penangguhan. Link banding sama selama penangguhan yang sama masih berjalan. Status tidak berubah.
+        Permission: `m3.partners.suspend`. Dikerjakan di T23.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 1
+        - $ref: '#/components/parameters/PartnerId'
       responses:
         '200':
-          description: Partner berhasil diaktifkan kembali
+          description: Email dikirim ulang
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PartnerSingleResponse'
+                $ref: '#/components/schemas/SuccessMessage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: Akses ditolak
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /partners/me/status:
+    get:
+      tags: ["[SPRINT 2] Status Partner untuk M4 (M3-US4)"]
+      summary: Status partner yang sedang login (M3-US4 AC-1, AC-2)
+      description: |
+        Dipanggil `guard.js` di halaman M4. Partner dikenali dari `partner_id` di `GET /api/m1/v1/me`.
+        Di `api_urls.py`, rute ini diletakkan di atas rute detail `/partners/{id}`. Respons tanpa NIK, berkas, atau data pribadi lain. Dikerjakan di T24.
+      responses:
+        '200':
+          description: Status partner
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/PartnerAccessStatus'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Token bukan milik partner (`partner_id` kosong di `/me`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Partner tidak ditemukan
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /appeals/form:
+    get:
+      tags: ["[SPRINT 2] Banding Partner (M3-US4)"]
+      summary: Data halaman banding
+      description: |
+        Dipanggil halaman `/m3/banding`. Partner dikenali dengan salah satu cara:
+        - `token` dari link email penangguhan (tanpa login). Token ditandatangani dan hanya berlaku selama penangguhan itu masih berjalan.
+        - Bearer token M1, kalau partner membuka dari layar penangguhan di M4.
+
+        Kalau partner tidak lagi `ditangguhkan`, halaman menampilkan pesan bahwa usaha sudah aktif. Dikerjakan di T23.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: token
+          in: query
+          required: false
+          description: Token dari link email. Tidak perlu diisi kalau memakai Bearer.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Data penangguhan dan banding terakhir
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AppealForm'
+        '401':
+          description: Tanpa token dan tanpa Bearer, atau token link tidak valid atau sudah tidak berlaku
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /appeals:
+    post:
+      tags: ["[SPRINT 2] Banding Partner (M3-US4)"]
+      summary: Ajukan banding (M3-US4 AC-4)
+      description: |
+        Hanya untuk partner `ditangguhkan`. Banding tercatat dengan status `menunggu`, dan admin M3 menerima email "banding masuk".
+        Hanya boleh satu banding `menunggu` per partner. Banding yang ditolak boleh diajukan lagi dengan link yang sama. Dikerjakan di T23.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isi_banding]
+              properties:
+                token:
+                  type: string
+                  description: Token dari link email. Boleh kosong kalau memakai Bearer.
+                isi_banding:
+                  type: string
+                  example: Keluhan pelanggan sudah kami tindak lanjuti dan pengembalian dana sudah selesai.
+                link_bukti:
+                  type: string
+                  format: uri
+                  description: Opsional.
+                  example: https://drive.google.com/file/d/contoh
+      responses:
+        '201':
+          description: Banding tercatat dengan status `menunggu`
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Banding terkirim. Mohon tunggu keputusan admin.
+                  data:
+                    $ref: '#/components/schemas/Appeal'
+        '401':
+          description: Tanpa token dan tanpa Bearer, atau token link tidak valid atau sudah tidak berlaku
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Masih ada banding yang menunggu (`APPEAL_PENDING`), atau partner tidak `ditangguhkan` (`INVALID_STATUS_TRANSITION`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: APPEAL_PENDING
+                  message: Banding sebelumnya masih diproses.
+        '422':
+          description: Isi banding belum diisi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Isi banding wajib diisi.
+                  fields:
+                    isi_banding: Isi banding wajib diisi.
+
+  /admin/appeals:
+    get:
+      tags: ["[SPRINT 2] Banding Partner (M3-US4)"]
+      summary: Daftar banding untuk admin (M3-US4 AC-3)
+      description: Dipakai halaman Kelola Partner. Permission `m3.appeals.view`. Dikerjakan di T23.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [menunggu, diterima, ditolak]
+        - name: partner_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar banding
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Appeal'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /admin/appeals/{id}/reject:
+    post:
+      tags: ["[SPRINT 2] Banding Partner (M3-US4)"]
+      summary: Tolak banding dengan alasan (M3-US4 AC-6, AC-7)
+      description: |
+        Banding menjadi `ditolak`, status partner tetap `ditangguhkan`, dan partner menerima email berisi alasan penolakan. Partner boleh mengajukan banding lagi.
+        Permission: `m3.appeals.reject`. Dikerjakan di T23.
+      parameters:
+        - $ref: '#/components/parameters/AppealId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alasan]
+              properties:
+                alasan:
+                  type: string
+                  example: Bukti pengembalian dana belum dilampirkan.
+      responses:
+        '200':
+          description: Banding ditolak
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Banding ditolak.
+                  data:
+                    $ref: '#/components/schemas/Appeal'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Banding tidak berstatus `menunggu`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Alasan penolakan banding belum diisi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Alasan penolakan banding wajib diisi.
+                  fields:
+                    alasan: Alasan penolakan banding wajib diisi.
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  # =========================================================================
+  # [SPRINT 2] K-03 UNTUK DASHBOARD M2
+  # =========================================================================
+
+  /dashboard-summary:
+    get:
+      tags: ["[SPRINT 2] Ringkasan Dashboard (K-03)"]
+      summary: Jumlah partner per status (K-03)
+      description: |
+        Format mengikuti `GET /api/m4/v1/dashboard-summary` milik M4. Semua parameter opsional. `from` dan `to` menyaring `created_at`. Tanpa data, semua angka bernilai 0.
+        Bisa dipanggil dengan token M1 atau dengan `X-Service-Key` milik M2. Dikerjakan di T24.
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-12-01"
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-12-31"
+        - $ref: '#/components/parameters/UnitUsahaId'
+      responses:
+        '200':
+          description: Ringkasan jumlah partner
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      total_partners:
+                        type: integer
+                        example: 12
+                      total_pending:
+                        type: integer
+                        example: 3
+                      total_terverifikasi:
+                        type: integer
+                        example: 7
+                      total_ditolak:
+                        type: integer
+                        example: 1
+                      total_ditangguhkan:
+                        type: integer
+                        example: 1
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+webhooks:
+  partner.approved:
+    post:
+      tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
+      summary: "Event keluar: partner.approved"
+      description: |
+        Dikirim M3 ke `POST /api/m5/v1/events` setelah admin menyetujui pendaftaran. M5 menampilkan toko. M4 tidak menerima event.
+        Dikirim setelah transaksi berhasil, timeout 5 detik. Kalau tidak dijawab 200, dicoba lagi 3 kali (jeda 1, 5, dan 30 menit) dengan `event_id` yang sama. Dikerjakan di T24.
+      security:
+        - serviceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerEventEnvelope'
+            example:
+              event_id: 2b7c9d10-1a2b-4c3d-9e8f-001122334455
+              event_type: partner.approved
+              source_module: M3
+              occurred_at: "2026-12-08T09:30:00+07:00"
+              recipient_role: null
+              payload:
+                partner_id: 1
+                user_id: 41
+                unit_usaha_id: 1
+                name: Toko Roti Barokah
+                category: Produk
+                status: terverifikasi
+      responses:
+        '200':
+          description: Event diterima. `event_id` yang sama diabaikan penerima.
+  partner.suspended:
+    post:
+      tags: ["[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"]
+      summary: "Event keluar: partner.suspended"
+      description: |
+        Dikirim ke M5 setelah admin menangguhkan partner. M5 menyembunyikan toko.
+        Event tidak berisi link banding atau token link email. Dikerjakan di T24.
+      security:
+        - serviceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerEventEnvelope'
+            example:
+              event_id: 8f3a1b2c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+              event_type: partner.suspended
+              source_module: M3
+              occurred_at: "2026-12-08T10:30:00+07:00"
+              recipient_role: null
+              payload:
+                partner_id: 1
+                user_id: 41
+                unit_usaha_id: 1
+                name: Toko Roti Barokah
+                category: Produk
+                status: ditangguhkan
+      responses:
+        '200':
+          description: Event diterima
+  partner.activated:
+    post:
+      tags: ["[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"]
+      summary: "Event keluar: partner.activated"
+      description: Dikirim ke M5 setelah admin mengaktifkan kembali partner. Kebalikan `partner.suspended`, yaitu toko tampil lagi. Dikerjakan di T24.
+      security:
+        - serviceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerEventEnvelope'
+            example:
+              event_id: 5d6e7f80-9a0b-4c1d-8e2f-334455667788
+              event_type: partner.activated
+              source_module: M3
+              occurred_at: "2026-12-12T14:00:00+07:00"
+              recipient_role: null
+              payload:
+                partner_id: 1
+                user_id: 41
+                unit_usaha_id: 1
+                name: Toko Roti Barokah
+                category: Produk
+                status: terverifikasi
+      responses:
+        '200':
+          description: Event diterima
