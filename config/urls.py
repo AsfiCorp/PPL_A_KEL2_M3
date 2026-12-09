@@ -15,6 +15,8 @@ urlpatterns = [
     path('api/m3/v1/partners/', include('partners.api_urls', namespace='partners_api')),
     path('api/m3/v1/docs/', api_docs, name='api-docs'),
     path('api/m3/v1/openapi.yaml', openapi_yaml, name='openapi-yaml'),
+    # API admin M3: verifikasi pendaftaran (T22)
+    path('api/m3/v1/admin/', include('partners.admin_urls', namespace='partners_admin_api')),
     # Kompatibilitas mundur endpoint sebelumnya
     path('api/partners/', include('partners.urls', namespace='partners')),
 ]

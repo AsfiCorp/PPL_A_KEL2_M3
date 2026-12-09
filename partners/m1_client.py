@@ -65,3 +65,60 @@ def get_me(token):
 
     cache.set(key, data, ME_CACHE_SECONDS)
     return data
+
+
+# ---------------------------------------------------------------------------
+# Akun partner di M1 (T22): dibuat saat admin M3 menyetujui pendaftaran.
+# Token admin M3 yang sedang login diteruskan ke M1.
+# ---------------------------------------------------------------------------
+
+class M1RequestError(Exception):
+    """M1 menjawab dengan error. `status` = kode HTTP, `code` = error.code M1."""
+
+    def __init__(self, status, code=None, message=None):
+        super().__init__(f"M1 membalas HTTP {status} {code or ''}".strip())
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def _m1_json(method, path, token, payload=None):
+    url = f"{settings.M1_BASE_URL.rstrip('/')}/api/m1/v1{path}"
+    data = json.dumps(payload).encode() if payload is not None else None
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as res:
+            return json.loads(res.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        code = message = None
+        try:
+            err = json.loads(exc.read() or b"{}").get("error") or {}
+            code, message = err.get("code"), err.get("message")
+        except (ValueError, AttributeError):
+            pass
+        raise M1RequestError(exc.code, code, message) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise M1Unavailable(f"M1 {path} tidak bisa dihubungi") from exc
+    except ValueError as exc:
+        raise M1Unavailable(f"Respons M1 {path} bukan JSON") from exc
+
+
+def create_user(token, payload):
+    """`POST /api/m1/v1/users`. Kembalikan `data` akun baru (berisi `id`)."""
+    body = _m1_json("POST", "/users", token, payload)
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, dict) or "id" not in data:
+        raise M1Unavailable("Respons M1 /users tidak berisi id akun")
+    return data
+
+
+def find_user_by_partner(token, partner_id):
+    """`GET /api/m1/v1/users?partner_id=`. Kembalikan akun pertama, atau None."""
+    body = _m1_json("GET", f"/users?partner_id={int(partner_id)}", token)
+    data = body.get("data") if isinstance(body, dict) else None
+    if isinstance(data, list) and data and isinstance(data[0], dict) and "id" in data[0]:
+        return data[0]
+    return None
