@@ -2,20 +2,19 @@ import re
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import FileExtensionValidator, validate_email
 from django.db import transaction
 from rest_framework import serializers
 
 from .models import Partner
+from .passwords import encrypt_password, password_rule_error
 from .validators import validate_image_document, validate_nik, validate_strong_password
 
 User = get_user_model()
 
 
 class PartnerRegistrationSerializer(serializers.ModelSerializer):
-    partner_id = serializers.CharField(read_only=True)
     password = serializers.CharField(
         write_only=True,
         required=False,
@@ -77,7 +76,6 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         model = Partner
         fields = [
             'id',
-            'partner_id',
             'unit_usaha_id',
             'nama_usaha',
             'kategori_usaha',
@@ -109,7 +107,6 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             'id',
-            'partner_id',
             'status',
             'alasan_penolakan',
             'rejection_reason',
@@ -211,6 +208,14 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
                 'confirm_password': ['Konfirmasi password tidak cocok.'],
             })
 
+        # Aturan password M1 (T22): maks 72 byte dan tidak sama dengan email akun.
+        if password:
+            rule_error = password_rule_error(
+                password, emails=(attrs.get('account_email'), attrs.get('email_usaha'))
+            )
+            if rule_error:
+                raise serializers.ValidationError({'password': [rule_error]})
+
         email = attrs.get('account_email')
         if email:
             if Partner.objects.filter(email_usaha__iexact=email).exists():
@@ -253,7 +258,8 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         validated_data['status'] = Partner.StatusPendaftaran.PENDING
 
         if password:
-            validated_data['password_hash'] = make_password(password)
+            # Disimpan terenkripsi sampai akun M1 dibuat saat approve (T22).
+            validated_data['password_encrypted'] = encrypt_password(password)
 
         request = self.context.get('request')
         if request and request.user and request.user.is_authenticated:

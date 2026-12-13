@@ -50,3 +50,35 @@ class SupabaseStorage(FileSystemStorage):
             quoted_name = urllib.parse.quote(name, safe='/')
             return f"{self.supabase_url}/storage/v1/object/public/{self.bucket}/{quoted_name}"
         return super().url(name)
+
+    def signed_url(self, name, expires_in=None):
+        """Signed URL berumur pendek untuk berkas di bucket privat (T22, T36).
+
+        Memakai `SUPABASE_SERVICE_ROLE_KEY` (hanya di server, tidak pernah dikirim
+        ke browser). Kembalikan None kalau kunci belum diisi atau Supabase gagal.
+        """
+        import json
+
+        service_key = getattr(settings, 'SUPABASE_SERVICE_ROLE_KEY', '')
+        if not service_key or not name:
+            return None
+        expires_in = expires_in or getattr(settings, 'SIGNED_URL_SECONDS', 600)
+        quoted_name = urllib.parse.quote(name, safe='/')
+        req = urllib.request.Request(
+            f"{self.supabase_url}/storage/v1/object/sign/{self.bucket}/{quoted_name}",
+            data=json.dumps({'expiresIn': int(expires_in)}).encode(),
+            headers={
+                'apikey': service_key,
+                'Authorization': f"Bearer {service_key}",
+                'Content-Type': 'application/json',
+            },
+            method='POST',
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                signed = json.loads(resp.read()).get('signedURL')
+        except Exception:
+            return None
+        if not signed:
+            return None
+        return f"{self.supabase_url}/storage/v1{signed}"

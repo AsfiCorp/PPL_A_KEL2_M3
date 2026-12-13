@@ -9,4 +9,4 @@ supabase/.temp/
 .vercel
 *.gz
 flow/
-
+.claude/

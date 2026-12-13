@@ -39,6 +39,14 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
+# Domain portal M1, dipisah koma, misalnya https://<domain-portal-m1>.
+# Dibutuhkan saat form M3 dikirim dari halaman /m3/... di domain portal.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
 
 # Application definition
 
@@ -153,7 +161,14 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = '/static/'
+# Base path portal M1 (Panduan Integrasi M3 bagian 2.2).
+# Production lewat portal: M3_BASE_PATH=/m3. Lokal dan domain M3 langsung: kosong.
+# Rewrite M1 membuang /m3 sebelum request sampai ke M3, jadi urls.py tidak berubah.
+M3_BASE_PATH = os.environ.get('M3_BASE_PATH', '').strip().rstrip('/')
+if M3_BASE_PATH:
+    FORCE_SCRIPT_NAME = M3_BASE_PATH  # {% url %} dan redirect() menghasilkan /m3/...
+# WhiteNoise membuang FORCE_SCRIPT_NAME dari STATIC_URL, jadi file tetap disajikan dari /static/
+STATIC_URL = f'{M3_BASE_PATH}/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
@@ -182,6 +197,19 @@ else:
     SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 
 MESSAGE_STORAGE = 'django.contrib.messages.storage.cookie.CookieStorage'
+
+# Integrasi Modul 1 (T21): token dicek lewat GET {M1_BASE_URL}/api/m1/v1/me
+M1_BASE_URL = os.environ.get('M1_BASE_URL', 'https://ppl-m1-be.vercel.app')
+# Kode role admin M3 dari M1 (T17). Kosong = belum ada yang dianggap admin M3.
+M3_ADMIN_ROLE = os.environ.get('M3_ADMIN_ROLE', '')
+# Akun partner di M1 dibuat saat approve (T22) lewat POST {M1_BASE_URL}/api/m1/v1/users
+M3_PARTNER_ROLE = os.environ.get('M3_PARTNER_ROLE', 'partner')
+M3_PARTNER_DIVISION = os.environ.get('M3_PARTNER_DIVISION', '')  # dikirim hanya kalau diisi
+# Kunci Fernet untuk password_encrypted (T22). Wajib diisi di Vercel, jangan di-commit.
+M3_PASSWORD_KEY = os.environ.get('M3_PASSWORD_KEY', '')
+# Signed URL berkas KTP dan selfie dari bucket privat (T22, T36). Jangan di-commit.
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+SIGNED_URL_SECONDS = int(os.environ.get('SIGNED_URL_SECONDS', '600'))
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

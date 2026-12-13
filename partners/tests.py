@@ -129,9 +129,13 @@ class PartnerRegistrationAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data['success'])
         self.assertEqual(len(response.data['data']), 1)
-        self.assertEqual(response.data['data'][0]['nama_usaha'], "Toko Aktif 1")
+        self.assertEqual(response.data['data'][0]['name'], "Toko Aktif 1")
         self.assertIn('meta', response.data)
         self.assertEqual(response.data['meta']['total'], 1)
+
+        # T37: status selain terverifikasi tidak boleh dipakai untuk membuka pendaftar lain
+        response = self.client.get(f"{self.v1_url}?status=pending")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_t10_get_partner_status_by_id_pending(self):
         """
@@ -146,8 +150,13 @@ class PartnerRegistrationAPITestCase(APITestCase):
             email_usaha="pending@example.com",
             status=Partner.StatusPendaftaran.PENDING
         )
+        # T37: detail publik K-06 hanya untuk partner terverifikasi
         url = reverse('partners_api:partner-detail', kwargs={'pk': partner.pk})
         res = self.client.get(url)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Status pendaftaran dicek lewat email usaha
+        res = self.client.get(reverse('registration-status-api'), {'email': partner.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertTrue(res.data['success'])
         self.assertEqual(res.data['data']['status'], 'pending')
@@ -167,13 +176,11 @@ class PartnerRegistrationAPITestCase(APITestCase):
             status=Partner.StatusPendaftaran.DITOLAK,
             alasan_penolakan="Berkas NIB tidak valid atau belum terlampir."
         )
-        url = reverse('partners_api:partner-detail', kwargs={'pk': partner.pk})
-        res = self.client.get(url)
+        res = self.client.get(reverse('registration-status-api'), {'email': partner.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertTrue(res.data['success'])
         self.assertEqual(res.data['data']['status'], 'ditolak')
         self.assertEqual(res.data['data']['alasan_penolakan'], "Berkas NIB tidak valid atau belum terlampir.")
-        self.assertEqual(res.data['data']['rejection_reason'], "Berkas NIB tidak valid atau belum terlampir.")
 
     def test_t11_rejection_reason_null_when_status_not_ditolak(self):
         """
@@ -188,10 +195,9 @@ class PartnerRegistrationAPITestCase(APITestCase):
             email_usaha="verif@example.com",
             status=Partner.StatusPendaftaran.TERVERIFIKASI
         )
-        url = reverse('partners_api:partner-detail', kwargs={'pk': partner.pk})
-        res = self.client.get(url)
+        res = self.client.get(reverse('registration-status-api'), {'email': partner.email_usaha})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertIsNone(res.data['data']['rejection_reason'])
+        self.assertEqual(res.data['data']['status'], 'terverifikasi')
         self.assertIsNone(res.data['data']['alasan_penolakan'])
 
     def test_t10_get_partner_status_by_id_not_found(self):
@@ -202,7 +208,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
         res = self.client.get(url)
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(res.data['success'])
-        self.assertEqual(res.data['error']['code'], 'PARTNER_NOT_FOUND')
+        self.assertEqual(res.data['error']['code'], 'NOT_FOUND')
 
     def test_openapi_and_docs_endpoints(self):
         """
@@ -557,8 +563,9 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         self.assertTrue(response.data['success'])
 
         data = response.data['data']
-        self.assertIn('partner_id', data)
-        self.assertTrue(data['partner_id'].startswith('PRT-'))
+        # T18: kode PRT dihapus, nomor partner = id
+        self.assertNotIn('partner_id', data)
+        self.assertIsInstance(data['id'], int)
         self.assertEqual(data['status'], 'pending')
         self.assertEqual(data['penanggung_jawab_nama'], "Budi Santoso")
         self.assertEqual(data['penanggung_jawab_nik'], "3201234567890001")
@@ -568,13 +575,15 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         # Pastikan password dan password_hash tidak bocor pada response JSON
         self.assertNotIn('password', data)
         self.assertNotIn('password_hash', data)
+        self.assertNotIn('password_encrypted', data)
 
         # Verifikasi di database
         partner = Partner.objects.get(email_usaha="berkah.mandiri@example.com")
-        self.assertEqual(partner.partner_id, data['partner_id'])
-        self.assertTrue(partner.partner_id.startswith('PRT-'))
+        self.assertEqual(partner.id, data['id'])
         self.assertEqual(partner.status, Partner.StatusPendaftaran.PENDING)
-        self.assertTrue(check_password("PasswordAman123!", partner.password_hash))
+        # Password disimpan terenkripsi (bukan hash) sampai akun M1 dibuat (T22)
+        from partners.passwords import decrypt_password
+        self.assertEqual(decrypt_password(partner.password_encrypted), "PasswordAman123!")
 
     def test_lookup_status_by_partner_id_string(self):
         """
@@ -590,14 +599,14 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
             email_usaha="lookup@example.com",
             status=Partner.StatusPendaftaran.PENDING
         )
-        self.assertTrue(partner.partner_id.startswith('PRT-'))
+        # T18: kolom kode PRT sudah dihapus
+        self.assertFalse(hasattr(partner, 'partner_id'))
 
-        url = reverse('partners_api:partner-detail-by-partner-id', kwargs={'identifier': partner.partner_id})
+        # T37: pencarian lewat kode PRT tidak lagi didukung di API publik
+        url = reverse('partners_api:partner-detail-by-partner-id', kwargs={'identifier': 'PRT-20261201-ABCD'})
         response = self.client.get(url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertTrue(response.data['success'])
-        self.assertEqual(response.data['data']['partner_id'], partner.partner_id)
-        self.assertEqual(response.data['data']['nama_usaha'], "Toko String Lookup")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.data['error']['code'], 'NOT_FOUND')
 
 
 class PartnerValidationTask5_2TestCase(APITestCase):
@@ -793,6 +802,28 @@ class PartnerValidationTask5_2TestCase(APITestCase):
             "Password minimal 8 karakter dan mengandung kombinasi huruf serta angka."
         )
 
+    def test_password_sama_dengan_email_rejected(self):
+        """Aturan M1 (T22): password tidak boleh sama dengan email."""
+        from partners.passwords import MSG_PASSWORD_RULE
+        payload = self.base_payload.copy()
+        payload["email_usaha"] = "toko99@example.com"
+        payload["password"] = "toko99@example.com"
+
+        response = self.client.post(self.v1_url, data=payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(response.data['error']['fields']['password'], MSG_PASSWORD_RULE)
+        self.assertFalse(Partner.objects.filter(email_usaha="toko99@example.com").exists())
+
+    def test_password_lebih_dari_72_byte_rejected(self):
+        """Aturan M1 (T22): password maksimal 72 byte (batas bcrypt)."""
+        payload = self.base_payload.copy()
+        payload["email_usaha"] = "pass.long@example.com"
+        payload["password"] = "Abc12345" * 10  # 80 byte
+
+        response = self.client.post(self.v1_url, data=payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertIn('password', response.data['error']['fields'])
+
     def test_password_strong_accepted(self):
         """Password kuat kombinasi huruf dan angka >= 8 karakter harus diterima."""
         from django.contrib.auth.hashers import check_password
@@ -805,4 +836,5 @@ class PartnerValidationTask5_2TestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertTrue(response.data['success'])
         partner = Partner.objects.get(email_usaha="pass.strong@example.com")
-        self.assertTrue(check_password("ArayaPartner2026", partner.password_hash))
+        from partners.passwords import decrypt_password
+        self.assertEqual(decrypt_password(partner.password_encrypted), "ArayaPartner2026")

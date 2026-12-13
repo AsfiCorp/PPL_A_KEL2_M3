@@ -1,0 +1,173 @@
+"""Login M1 di backend M3 dan hak akses admin M3 (T21).
+
+Cara pakai di view:
+    class AdminPartnerListView(M3AdminAPIView):       # login + hanya admin M3
+        ...
+    class AppealView(M1AuthAPIView):                   # login opsional (banding publik)
+        permission_classes = [AllowAny]
+
+Jangan memakai SessionAuthentication di endpoint ini: token dikirim lewat
+header Authorization, bukan cookie, jadi tidak perlu CSRF.
+"""
+from django.conf import settings
+from rest_framework import authentication, exceptions, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView, exception_handler
+
+from .m1_client import M1Unavailable, get_me
+
+MSG_UNAUTHENTICATED = "Sesi tidak valid atau telah berakhir, silakan login kembali"
+MSG_FORBIDDEN = "Anda tidak memiliki akses untuk melakukan aksi ini"
+MSG_M1_UNAVAILABLE = "Layanan autentikasi Modul 1 tidak dapat dihubungi"
+
+
+class M1ServiceUnavailable(exceptions.APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_code = "M1_UNAVAILABLE"
+    default_detail = MSG_M1_UNAVAILABLE
+
+
+class M1User:
+    """Pengguna hasil `/me` M1. Tidak disimpan di database M3."""
+
+    is_authenticated = True
+    is_anonymous = False
+
+    def __init__(self, me):
+        self.me = me
+        self.user_id = me["user_id"]
+        self.pk = self.id = self.user_id
+        self.name = me.get("name")
+        self.role = me.get("role")
+        self.partner_id = me.get("partner_id")
+        self.unit_usaha_id = me.get("unit_usaha_id")
+        self.is_super_admin = bool(me.get("is_super_admin"))
+
+    @property
+    def is_m3_admin(self):
+        admin_role = getattr(settings, "M3_ADMIN_ROLE", "")
+        return bool(admin_role) and self.role == admin_role
+
+    @property
+    def is_partner(self):
+        return self.partner_id is not None
+
+    def __str__(self):
+        return f"M1User({self.user_id})"
+
+
+class M1TokenAuthentication(authentication.BaseAuthentication):
+    keyword = "Bearer"
+
+    def authenticate(self, request):
+        header = request.headers.get("Authorization", "")
+        if not header:
+            return None  # tanpa token: permission yang memutuskan (401 kalau wajib login)
+        parts = header.split()
+        if len(parts) != 2 or parts[0] != self.keyword:
+            raise exceptions.AuthenticationFailed(MSG_UNAUTHENTICATED)
+        token = parts[1]
+        try:
+            me = get_me(token)
+        except M1Unavailable:
+            raise M1ServiceUnavailable()
+        if me is None:
+            raise exceptions.AuthenticationFailed(MSG_UNAUTHENTICATED)
+        return (M1User(me), token)
+
+    def authenticate_header(self, request):
+        return self.keyword  # supaya DRF membalas 401, bukan 403
+
+
+class IsM3Admin(permissions.BasePermission):
+    """Admin M3 dikenali dari `role` di `/me` (env M3_ADMIN_ROLE, kode dari M1)."""
+
+    message = MSG_FORBIDDEN
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not getattr(user, "is_authenticated", False):
+            raise exceptions.NotAuthenticated(MSG_UNAUTHENTICATED)
+        return getattr(user, "is_m3_admin", False)
+
+
+_CODE_BY_STATUS = {
+    400: "BAD_REQUEST",
+    401: "UNAUTHENTICATED",
+    403: "FORBIDDEN",
+    404: "NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+    409: "CONFLICT",
+    422: "VALIDATION_ERROR",
+    429: "TOO_MANY_REQUESTS",
+    503: "M1_UNAVAILABLE",
+}
+
+
+def _first_message(value):
+    if isinstance(value, (list, tuple)):
+        return _first_message(value[0]) if value else ""
+    if isinstance(value, dict):
+        return _first_message(next(iter(value.values()), ""))
+    return str(value)
+
+
+def m3_exception_handler(exc, context):
+    """Ubah error DRF ke amplop M1/M3: {success: false, error: {code, message[, fields]}}."""
+    if isinstance(exc, exceptions.NotAuthenticated):
+        auth_header = getattr(exc, "auth_header", None)
+        exc = exceptions.NotAuthenticated(MSG_UNAUTHENTICATED)
+        if auth_header:
+            exc.auth_header = auth_header
+
+    response = exception_handler(exc, context)
+    if response is None:
+        return None
+
+    if isinstance(exc, exceptions.ValidationError):
+        response.status_code = 422
+        fields = response.data if isinstance(response.data, dict) else {"non_field_errors": response.data}
+        error = {
+            "code": "VALIDATION_ERROR",
+            "message": "Data yang dikirim tidak valid",
+            "fields": {k: _first_message(v) for k, v in fields.items()},
+        }
+    else:
+        code = _CODE_BY_STATUS.get(response.status_code) or str(
+            getattr(exc, "default_code", "ERROR")
+        ).upper()
+        error = {"code": code, "message": _first_message(getattr(exc, "detail", "")) or str(exc)}
+
+    response.data = {"success": False, "error": error}
+    return response
+
+
+class M1AuthAPIView(APIView):
+    """Dasar view yang membaca login M1. Error memakai amplop M3."""
+
+    authentication_classes = [M1TokenAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_exception_handler(self):
+        return m3_exception_handler
+
+    def permission_denied(self, request, message=None, code=None):
+        if request.authenticators and not request.successful_authenticator:
+            raise exceptions.NotAuthenticated(MSG_UNAUTHENTICATED)
+        raise exceptions.PermissionDenied(detail=message or MSG_FORBIDDEN, code=code)
+
+
+class M3AdminAPIView(M1AuthAPIView):
+    """Dasar view admin M3: wajib login M1 dan role admin M3."""
+
+    permission_classes = [IsM3Admin]
+
+
+def success(data=None, message=None, status_code=status.HTTP_200_OK, **extra):
+    body = {"success": True}
+    if message:
+        body["message"] = message
+    if data is not None:
+        body["data"] = data
+    body.update(extra)
+    return Response(body, status=status_code)
