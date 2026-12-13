@@ -1,31 +1,37 @@
-"""API verifikasi pendaftaran untuk admin M3 (T22).
+"""API admin M3: verifikasi pendaftaran (T22), penangguhan, banding, dan laporan (T23).
 
 Semua endpoint di sini hanya untuk admin M3 (login M1 + role admin M3, lihat T21).
 
-    GET  /api/m3/v1/admin/partners                  daftar partner (filter, paginasi)
-    POST /api/m3/v1/admin/partners/{id}/approve     pending -> terverifikasi + akun M1
-    POST /api/m3/v1/admin/partners/{id}/reject      pending -> ditolak (alasan wajib)
-    POST /api/m3/v1/admin/partners/{id}/m1-account  Coba Lagi membuat akun M1
+    GET  /api/m3/v1/admin/partners                       daftar partner (filter, paginasi)
+    POST /api/m3/v1/admin/partners/{id}/approve          pending -> terverifikasi + akun M1
+    POST /api/m3/v1/admin/partners/{id}/reject           pending -> ditolak (alasan wajib)
+    POST /api/m3/v1/admin/partners/{id}/m1-account       Coba Lagi membuat akun M1
+    POST /api/m3/v1/admin/partners/{id}/suspend          terverifikasi -> ditangguhkan (alasan wajib)
+    POST /api/m3/v1/admin/partners/{id}/activate         ditangguhkan -> terverifikasi (wajib ada banding)
+    POST /api/m3/v1/admin/partners/{id}/emails           kirim ulang email penangguhan
+    POST /api/m3/v1/admin/partners/{id}/reports/reject   abaikan laporan baru
+    GET  /api/m3/v1/admin/appeals                        daftar banding
+    POST /api/m3/v1/admin/appeals/{id}/reject            tolak banding (alasan wajib)
+    GET  /api/m3/v1/admin/reports                        daftar laporan pembeli
 
 Saat approve, akun partner dibuat di M1 lewat `POST /api/m1/v1/users` memakai
 X-Service-Key milik M3 (lihat m1_client.create_user). Kalau M1 gagal, status tetap `terverifikasi`
 dan `m1_user_id` kosong ("menunggu akun M1"); admin menekan Coba Lagi.
-
-`banding_menunggu` diisi setelah tabel banding ada (T23); sementara selalu false.
 """
 import logging
 import math
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q
 from rest_framework import status as http
 from rest_framework.response import Response
 
-from . import m1_client
+from . import emails, m1_client
 from .authentication import M3AdminAPIView, success
-from .models import Partner, PartnerStatusLog
+from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 from .passwords import PasswordDecryptError, decrypt_password
+from .suspension import appeal_url, current_suspension_log
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +52,16 @@ MSG_INVALID_TRANSITION = "Status partner tidak sesuai untuk aksi ini."
 MSG_ALASAN_PENOLAKAN_WAJIB = "Alasan penolakan wajib diisi."
 MSG_APPROVED = "Pendaftaran partner disetujui."
 MSG_REJECTED = "Pendaftaran partner ditolak."
+MSG_ALASAN_PENANGGUHAN_WAJIB = "Alasan penangguhan wajib diisi."
+MSG_SUSPENDED = "Partner ditangguhkan."
+MSG_BELUM_BANDING = "Partner belum mengajukan banding."
+MSG_ACTIVATED = "Partner diaktifkan kembali."
+MSG_EMAIL_RESENT = "Email penangguhan dikirim ulang."
+MSG_EMAIL_FAILED = "Email gagal dikirim. Coba lagi beberapa saat."
+MSG_APPEAL_NOT_FOUND = "Data banding tidak ditemukan."
+MSG_APPEAL_NOT_PENDING = "Banding ini sudah diproses."
+MSG_ALASAN_BANDING_WAJIB = "Alasan penolakan banding wajib diisi."
+MSG_APPEAL_REJECTED = "Banding ditolak."
 
 MSG_M1_CREATED = "Akun login partner berhasil dibuat."
 MSG_M1_LINKED = "Akun login partner sudah ada dan berhasil ditautkan."
@@ -107,10 +123,83 @@ def serialize_admin_partner(p):
         "status": normalize_status(p.status),
         "alasan_penolakan": p.alasan_penolakan,
         "alasan_penangguhan": p.alasan_penangguhan,
-        "banding_menunggu": False,  # tabel banding dari T23
+        "banding_menunggu": _banding_menunggu(p),
+        "laporan_baru": _laporan_baru(p),
         "created_at": p.created_at.isoformat() if p.created_at else None,
         "updated_at": p.updated_at.isoformat() if p.updated_at else None,
     }
+
+
+def _banding_menunggu(p):
+    value = getattr(p, "banding_menunggu", None)  # dari annotate di daftar
+    if value is None:
+        value = p.appeals.filter(status=PartnerAppeal.Status.MENUNGGU).exists()
+    return bool(value)
+
+
+def _laporan_baru(p):
+    value = getattr(p, "laporan_baru", None)  # dari annotate di daftar
+    if value is None:
+        value = p.reports.filter(status=PartnerReport.Status.BARU).count()
+    return value
+
+
+def _iso(dt):
+    return dt.isoformat() if dt else None
+
+
+def serialize_appeal(a):
+    return {
+        "id": a.id,
+        "partner_id": a.partner_id,
+        "nama_usaha": a.partner.nama_usaha,
+        "isi_banding": a.isi_banding,
+        "link_bukti": a.link_bukti,
+        "status": a.status,
+        "alasan_penolakan": a.alasan_penolakan,
+        "admin_id": a.admin_id,
+        "created_at": _iso(a.created_at),
+        "updated_at": _iso(a.updated_at),
+    }
+
+
+def serialize_report(r):
+    return {
+        "id": r.id,
+        "partner_id": r.partner_id,
+        "nama_usaha": r.partner.nama_usaha,
+        "kategori": r.kategori,
+        "keterangan": r.keterangan,
+        "status": r.status,
+        "admin_id": r.admin_id,
+        "created_at": _iso(r.created_at),
+    }
+
+
+def _paginate(request, qs, serialize):
+    params = request.query_params
+    per_page = min(_int_param(params.get("per_page"), DEFAULT_PER_PAGE), MAX_PER_PAGE)
+    page = _int_param(params.get("page"), 1)
+    total = qs.count()
+    start = (page - 1) * per_page
+    items = [serialize(obj) for obj in qs[start:start + per_page]]
+    meta = {
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "total_pages": math.ceil(total / per_page) if total else 0,
+    }
+    return success(items, meta=meta)
+
+
+def _required_text(request, field, message):
+    """Ambil teks wajib dari body JSON. Kembalikan (teks, error_response)."""
+    body = request.data if hasattr(request.data, "get") else {}
+    value = body.get(field)
+    value = value.strip() if isinstance(value, str) else ""
+    if not value:
+        return None, error_response(422, "VALIDATION_ERROR", message, fields={field: message})
+    return value, None
 
 
 def _int_param(raw, default):
@@ -230,18 +319,13 @@ class AdminPartnerListView(M3AdminAPIView):
                 | Q(nama_lengkap__icontains=q)
             )
 
-        per_page = min(_int_param(params.get("per_page"), DEFAULT_PER_PAGE), MAX_PER_PAGE)
-        page = _int_param(params.get("page"), 1)
-        total = qs.count()
-        start = (page - 1) * per_page
-        items = [serialize_admin_partner(p) for p in qs[start:start + per_page]]
-        meta = {
-            "page": page,
-            "per_page": per_page,
-            "total": total,
-            "total_pages": math.ceil(total / per_page) if total else 0,
-        }
-        return success(items, meta=meta)
+        qs = qs.annotate(
+            banding_menunggu=Exists(PartnerAppeal.objects.filter(
+                partner=OuterRef("pk"), status=PartnerAppeal.Status.MENUNGGU,
+            )),
+            laporan_baru=Count("reports", filter=Q(reports__status=PartnerReport.Status.BARU)),
+        )
+        return _paginate(request, qs, serialize_admin_partner)
 
 
 class _AdminPartnerActionView(M3AdminAPIView):
@@ -255,8 +339,15 @@ class _AdminPartnerActionView(M3AdminAPIView):
         """Kembalikan (data_bersih, error_response)."""
         return {}, None
 
+    def check(self, partner):
+        """Syarat tambahan selain status asal. Kembalikan error_response atau None."""
+        return None
+
     def apply(self, partner, data):
         pass
+
+    def in_transaction(self, request, partner, data):
+        """Dipanggil setelah status tersimpan, masih di dalam transaksi."""
 
     def after_commit(self, request, partner):
         """Kembalikan dict tambahan untuk respons (dipanggil di luar transaksi)."""
@@ -275,6 +366,9 @@ class _AdminPartnerActionView(M3AdminAPIView):
                 return error_response(
                     http.HTTP_409_CONFLICT, "INVALID_STATUS_TRANSITION", MSG_INVALID_TRANSITION,
                 )
+            error = self.check(partner)
+            if error is not None:
+                return error
 
             last_log_id = (
                 PartnerStatusLog.objects.filter(partner=partner)
@@ -287,6 +381,7 @@ class _AdminPartnerActionView(M3AdminAPIView):
             PartnerStatusLog.objects.filter(partner=partner, id__gt=last_log_id).update(
                 admin_id=request.user.user_id
             )
+            self.in_transaction(request, partner, data)
 
         extra = self.after_commit(request, partner)
         partner.refresh_from_db()
@@ -314,15 +409,8 @@ class AdminPartnerRejectView(_AdminPartnerActionView):
     success_message = MSG_REJECTED
 
     def validate(self, request):
-        body = request.data if hasattr(request.data, "get") else {}
-        alasan = body.get("alasan_penolakan")
-        alasan = alasan.strip() if isinstance(alasan, str) else ""
-        if not alasan:
-            return None, error_response(
-                422, "VALIDATION_ERROR", MSG_ALASAN_PENOLAKAN_WAJIB,
-                fields={"alasan_penolakan": MSG_ALASAN_PENOLAKAN_WAJIB},
-            )
-        return {"alasan_penolakan": alasan}, None
+        alasan, error = _required_text(request, "alasan_penolakan", MSG_ALASAN_PENOLAKAN_WAJIB)
+        return {"alasan_penolakan": alasan}, error
 
     def apply(self, partner, data):
         partner.alasan_penolakan = data["alasan_penolakan"]
@@ -349,3 +437,200 @@ class AdminPartnerM1AccountView(M3AdminAPIView):
             return error_response(http.HTTP_502_BAD_GATEWAY, "M1_ACCOUNT_FAILED", result["message"])
         partner.refresh_from_db()
         return success(serialize_admin_partner(partner), message=result["message"])
+
+
+# ---------------------------------------------------------------------------
+# Penangguhan dan pengaktifan kembali (T23)
+# ---------------------------------------------------------------------------
+
+class AdminPartnerSuspendView(_AdminPartnerActionView):
+    """POST .../{id}/suspend (partner.vendor.suspend), body {"alasan_penangguhan": "..."}.
+
+    Akun M1 tidak diubah. Laporan pembeli `baru` ditandai `ditindaklanjuti` dan ditautkan
+    ke penangguhan ini. Email penangguhan dikirim setelah tersimpan; gagal kirim tidak
+    membatalkan penangguhan (`email_terkirim: false`, admin bisa Kirim Ulang Email).
+    """
+
+    from_status = "terverifikasi"
+    to_status = "ditangguhkan"
+    success_message = MSG_SUSPENDED
+
+    def validate(self, request):
+        alasan, error = _required_text(request, "alasan_penangguhan", MSG_ALASAN_PENANGGUHAN_WAJIB)
+        return {"alasan_penangguhan": alasan}, error
+
+    def apply(self, partner, data):
+        partner.alasan_penangguhan = data["alasan_penangguhan"]
+
+    def in_transaction(self, request, partner, data):
+        log = current_suspension_log(partner)
+        PartnerReport.objects.filter(partner=partner, status=PartnerReport.Status.BARU).update(
+            status=PartnerReport.Status.DITINDAKLANJUTI,
+            penangguhan_log=log,
+            admin_id=request.user.user_id,
+        )
+
+    def after_commit(self, request, partner):
+        log = current_suspension_log(partner)
+        sent = emails.send_suspension_email(partner, appeal_url(request, partner, log))
+        return {"email_terkirim": sent}
+
+
+class AdminPartnerActivateView(_AdminPartnerActionView):
+    """POST .../{id}/activate (partner.vendor.activate).
+
+    Hanya kalau ada banding `menunggu`; banding itu ditandai `diterima`.
+    """
+
+    from_status = "ditangguhkan"
+    to_status = "terverifikasi"
+    success_message = MSG_ACTIVATED
+
+    def check(self, partner):
+        self.appeal = (
+            PartnerAppeal.objects.select_for_update()
+            .filter(partner=partner, status=PartnerAppeal.Status.MENUNGGU).first()
+        )
+        if self.appeal is None:
+            return error_response(http.HTTP_409_CONFLICT, "INVALID_STATUS_TRANSITION", MSG_BELUM_BANDING)
+        return None
+
+    def apply(self, partner, data):
+        partner.alasan_penangguhan = None
+
+    def in_transaction(self, request, partner, data):
+        self.appeal.status = PartnerAppeal.Status.DITERIMA
+        self.appeal.admin_id = request.user.user_id
+        self.appeal.save(update_fields=["status", "admin_id", "updated_at"])
+
+    def after_commit(self, request, partner):
+        return {"email_terkirim": emails.send_activated_email(partner)}
+
+
+class AdminPartnerEmailView(M3AdminAPIView):
+    """POST .../{id}/emails: Kirim Ulang Email penangguhan. Status tidak berubah.
+
+    Link banding sama selama penangguhan yang sama masih berjalan.
+    502 `EMAIL_FAILED` kalau server email menolak atau tidak bisa dihubungi.
+    """
+
+    def post(self, request, pk):
+        partner = Partner.objects.filter(pk=pk).first()
+        if partner is None:
+            return error_response(http.HTTP_404_NOT_FOUND, "NOT_FOUND", MSG_NOT_FOUND)
+        log = current_suspension_log(partner)
+        if log is None:
+            return error_response(
+                http.HTTP_409_CONFLICT, "INVALID_STATUS_TRANSITION", MSG_INVALID_TRANSITION,
+            )
+        if not emails.send_suspension_email(partner, appeal_url(request, partner, log)):
+            return error_response(http.HTTP_502_BAD_GATEWAY, "EMAIL_FAILED", MSG_EMAIL_FAILED)
+        return success(message=MSG_EMAIL_RESENT)
+
+
+# ---------------------------------------------------------------------------
+# Banding (T23)
+# ---------------------------------------------------------------------------
+
+APPEAL_STATUSES = {s.value for s in PartnerAppeal.Status}
+REPORT_STATUSES = {s.value for s in PartnerReport.Status}
+
+
+def _filter_choice(qs, params, name, allowed, field=None):
+    """Filter opsional dengan nilai dari daftar. Kembalikan (qs, error_response)."""
+    value = (params.get(name) or "").strip()
+    if not value:
+        return qs, None
+    if value not in allowed:
+        return None, error_response(
+            http.HTTP_400_BAD_REQUEST, "BAD_REQUEST",
+            f"{name} harus salah satu dari: {', '.join(sorted(allowed))}.",
+        )
+    return qs.filter(**{field or name: value}), None
+
+
+def _filter_partner_id(qs, params):
+    value = (params.get("partner_id") or "").strip()
+    if not value:
+        return qs, None
+    if not value.isdigit():
+        return None, error_response(
+            http.HTTP_400_BAD_REQUEST, "BAD_REQUEST", "partner_id harus berupa angka.",
+        )
+    return qs.filter(partner_id=int(value)), None
+
+
+class AdminAppealListView(M3AdminAPIView):
+    """GET /api/m3/v1/admin/appeals (partner.appeal.view): filter status, partner_id."""
+
+    def get(self, request):
+        qs = PartnerAppeal.objects.select_related("partner").order_by("-created_at", "-id")
+        qs, error = _filter_choice(qs, request.query_params, "status", APPEAL_STATUSES)
+        if error is None:
+            qs, error = _filter_partner_id(qs, request.query_params)
+        if error is not None:
+            return error
+        return _paginate(request, qs, serialize_appeal)
+
+
+class AdminAppealRejectView(M3AdminAPIView):
+    """POST /api/m3/v1/admin/appeals/{id}/reject (partner.appeal.reject), body {"alasan": "..."}.
+
+    Status partner tetap `ditangguhkan`; partner boleh mengajukan banding lagi.
+    """
+
+    def post(self, request, pk):
+        alasan, error = _required_text(request, "alasan", MSG_ALASAN_BANDING_WAJIB)
+        if error is not None:
+            return error
+        with transaction.atomic():
+            appeal = (
+                PartnerAppeal.objects.select_for_update().select_related("partner")
+                .filter(pk=pk).first()
+            )
+            if appeal is None:
+                return error_response(http.HTTP_404_NOT_FOUND, "NOT_FOUND", MSG_APPEAL_NOT_FOUND)
+            if appeal.status != PartnerAppeal.Status.MENUNGGU:
+                return error_response(
+                    http.HTTP_409_CONFLICT, "INVALID_STATUS_TRANSITION", MSG_APPEAL_NOT_PENDING,
+                )
+            appeal.status = PartnerAppeal.Status.DITOLAK
+            appeal.alasan_penolakan = alasan
+            appeal.admin_id = request.user.user_id
+            appeal.save(update_fields=["status", "alasan_penolakan", "admin_id", "updated_at"])
+
+        partner = appeal.partner
+        log = current_suspension_log(partner)
+        sent = False
+        if log is not None:
+            sent = emails.send_appeal_rejected_email(appeal, appeal_url(request, partner, log))
+        return success(serialize_appeal(appeal), message=MSG_APPEAL_REJECTED, email_terkirim=sent)
+
+
+# ---------------------------------------------------------------------------
+# Laporan pembeli (T23)
+# ---------------------------------------------------------------------------
+
+class AdminReportListView(M3AdminAPIView):
+    """GET /api/m3/v1/admin/reports (partner.report.view): filter partner_id, status."""
+
+    def get(self, request):
+        qs = PartnerReport.objects.select_related("partner").order_by("-created_at", "-id")
+        qs, error = _filter_choice(qs, request.query_params, "status", REPORT_STATUSES)
+        if error is None:
+            qs, error = _filter_partner_id(qs, request.query_params)
+        if error is not None:
+            return error
+        return _paginate(request, qs, serialize_report)
+
+
+class AdminPartnerReportRejectView(M3AdminAPIView):
+    """POST .../{id}/reports/reject (partner.report.reject): laporan `baru` -> `diabaikan`."""
+
+    def post(self, request, pk):
+        if not Partner.objects.filter(pk=pk).exists():
+            return error_response(http.HTTP_404_NOT_FOUND, "NOT_FOUND", MSG_NOT_FOUND)
+        jumlah = PartnerReport.objects.filter(partner_id=pk, status=PartnerReport.Status.BARU).update(
+            status=PartnerReport.Status.DIABAIKAN, admin_id=request.user.user_id,
+        )
+        return success({"jumlah_diabaikan": jumlah}, message=f"{jumlah} laporan diabaikan.")

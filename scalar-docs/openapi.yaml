@@ -12,7 +12,7 @@ info:
 
     **Status implementasi.** Endpoint Sprint 2 adalah kontrak yang dikerjakan di Sprint 2 (7 Desember 2026 – 9 Januari 2027). Nomor task tercantum di tiap endpoint. Perubahan pada endpoint Sprint 1 (field publik K-06, kode PRT dihapus, cek status lewat email) dikerjakan di T37.
 
-    **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`. Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
+    **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`, serta semua endpoint T23: `suspend`, `activate`, `emails`, banding (`/appeals/form`, `/appeals`, `/admin/appeals`), dan laporan pembeli (`/partners/{id}/reports`, `/admin/reports`, `/admin/partners/{id}/reports/reject`). Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
 
     **Alamat halaman M3.** Path halaman ditulis dengan awalan `/m3/...`, yaitu alamat lewat portal satu website M1 (rewrite `/m3`, sesuai Panduan Integrasi Modul dari M1). Selama portal belum di-deploy, halaman publik dibuka langsung di domain M3 tanpa awalan `/m3`, misalnya `https://araya-business-hub-m3.vercel.app/lapor/12/` dan `https://araya-business-hub-m3.vercel.app/banding/?token=...`. `guard.js` baru bisa bekerja setelah portal aktif, karena token login `auth_session` hanya ada di domain portal M1.
 
@@ -261,7 +261,7 @@ components:
                 `VALIDATION_ERROR` (422), `EMAIL_INVALID` (422), `EMAIL_DUPLICATE` (409), `NIK_DUPLICATE` (409),
                 `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
                 `INVALID_STATUS_TRANSITION` (409), `APPEAL_PENDING` (409), `REPORT_DUPLICATE` (409), `TOO_MANY_REQUESTS` (429), `M1_UNAVAILABLE` (503),
-                `BAD_REQUEST` (400), `METHOD_NOT_ALLOWED` (405), `UNSUPPORTED_MEDIA_TYPE` (415), `INTERNAL_ERROR` (500), `M1_ACCOUNT_FAILED` (502).
+                `BAD_REQUEST` (400), `METHOD_NOT_ALLOWED` (405), `UNSUPPORTED_MEDIA_TYPE` (415), `INTERNAL_ERROR` (500), `M1_ACCOUNT_FAILED` (502), `EMAIL_FAILED` (502).
               example: VALIDATION_ERROR
             message:
               type: string
@@ -1238,6 +1238,10 @@ paths:
                     example: Partner ditangguhkan.
                   data:
                     $ref: '#/components/schemas/AdminPartner'
+                  email_terkirim:
+                    type: boolean
+                    description: "`false` kalau email ke partner gagal dikirim. Status tetap berubah; admin bisa memakai Kirim Ulang Email."
+                    example: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1273,7 +1277,7 @@ paths:
       description: |
         Hanya bisa kalau partner punya banding berstatus `menunggu`. Banding ditandai `diterima`, lalu `ditangguhkan` → `terverifikasi`.
         Partner menerima email, dan event `partner.activated` membuat toko tampil lagi di M5. Layar penangguhan di M4 hilang karena `GET /partners/me/status` menjawab `boleh_beraktivitas: true`.
-        Tanpa banding yang menunggu dijawab 409. Permission: `partner.vendor.activate`. Dikerjakan di T23.
+        Tanpa banding yang menunggu dijawab 409. `alasan_penangguhan` dikosongkan. Permission: `partner.vendor.activate`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -1292,6 +1296,10 @@ paths:
                     example: Partner diaktifkan kembali.
                   data:
                     $ref: '#/components/schemas/AdminPartner'
+                  email_terkirim:
+                    type: boolean
+                    description: "`false` kalau email ke partner gagal dikirim. Status tetap berubah; admin bisa memakai Kirim Ulang Email."
+                    example: true
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1319,8 +1327,8 @@ paths:
       tags: ["[SPRINT 2] Penangguhan dan Pengaktifan Kembali (M3-US4)"]
       summary: Kirim ulang email penangguhan
       description: |
-        Dipakai kalau partner kehilangan email penangguhan. Link banding sama selama penangguhan yang sama masih berjalan. Status tidak berubah.
-        Permission: `partner.vendor.suspend`. Dikerjakan di T23.
+        Dipakai kalau partner kehilangan email penangguhan, atau `email_terkirim` bernilai `false` saat menangguhkan. Link banding sama selama penangguhan yang sama masih berjalan. Status tidak berubah.
+        Partner yang tidak `ditangguhkan` dijawab 409. Permission: `partner.vendor.suspend`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -1330,6 +1338,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessMessage'
+              example:
+                success: true
+                message: Email penangguhan dikirim ulang.
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1340,6 +1351,17 @@ paths:
           $ref: '#/components/responses/InvalidTransition'
         '500':
           $ref: '#/components/responses/InternalError'
+        '502':
+          description: Server email menolak atau tidak bisa dihubungi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: EMAIL_FAILED
+                  message: Email gagal dikirim. Coba lagi beberapa saat.
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1387,7 +1409,8 @@ paths:
         - `token` dari link email penangguhan (tanpa login). Token ditandatangani dan hanya berlaku selama penangguhan itu masih berjalan.
         - Bearer token M1, kalau partner membuka dari layar penangguhan di M4.
 
-        Kalau partner tidak lagi `ditangguhkan`, halaman menampilkan pesan bahwa usaha sudah aktif. Dikerjakan di T23.
+        Kalau partner sudah aktif lagi, link tetap bisa dibuka: `status` berisi `terverifikasi` dan `alasan_penangguhan` kosong, sehingga halaman bisa menampilkan pesan bahwa usaha sudah aktif.
+        Kalau partner ditangguhkan lagi, link dari penangguhan lama dijawab 401 dengan pesan "Link banding sudah tidak berlaku. Gunakan link dari email penangguhan terbaru." Dikerjakan di T23.
       security:
         - {}
         - bearerAuth: []
@@ -1417,10 +1440,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '403':
+          description: Login lewat Bearer, tetapi token bukan milik partner (`partner_id` kosong di `/me`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
 
   /appeals:
     post:
@@ -1475,6 +1506,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '403':
+          description: Login lewat Bearer, tetapi token bukan milik partner (`partner_id` kosong di `/me`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           description: Masih ada banding yang menunggu (`APPEAL_PENDING`), atau partner tidak `ditangguhkan` (`INVALID_STATUS_TRANSITION`)
           content:
@@ -1487,7 +1526,7 @@ paths:
                   code: APPEAL_PENDING
                   message: Banding sebelumnya masih diproses.
         '422':
-          description: Isi banding belum diisi
+          description: Isi banding belum diisi, atau `link_bukti` bukan alamat web (`http://` atau `https://`, maksimal 500 karakter)
           content:
             application/json:
               schema:
@@ -1501,6 +1540,8 @@ paths:
                     isi_banding: Isi banding wajib diisi.
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
 
   /admin/appeals:
     get:
@@ -1538,6 +1579,12 @@ paths:
                       $ref: '#/components/schemas/Appeal'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          description: Nilai `status` atau `partner_id` tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1583,6 +1630,10 @@ paths:
                     example: Banding ditolak.
                   data:
                     $ref: '#/components/schemas/Appeal'
+                  email_terkirim:
+                    type: boolean
+                    description: "`false` kalau email ke partner gagal dikirim. Status tetap berubah; admin bisa memakai Kirim Ulang Email."
+                    example: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1597,6 +1648,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: INVALID_STATUS_TRANSITION
+                  message: Banding ini sudah diproses.
         '422':
           description: Alasan penolakan banding belum diisi
           content:
@@ -1625,7 +1681,7 @@ paths:
       summary: Pembeli melaporkan toko (publik)
       description: |
         Dipanggil halaman lapor `/m3/lapor/{id}` (selama portal belum aktif: `https://araya-business-hub-m3.vercel.app/lapor/{id}/`). Halaman dibuka dari ikon bendera di tiap toko M5; `{id}` adalah `id` toko dari K-06.
-        Hanya untuk partner `terverifikasi`; selain itu 404. Satu perangkat hanya bisa melaporkan toko yang sama sekali sehari (409). Ada batas jumlah laporan per IP (429). IP tidak disimpan, hanya penanda yang di-hash.
+        Hanya untuk partner `terverifikasi`; selain itu 404. Satu perangkat (gabungan IP dan browser) hanya bisa melaporkan toko yang sama sekali sehari, dihitung per tanggal WIB (409). Satu jaringan (IP) maksimal 10 laporan per jam (429, bisa diatur lewat env `M3_REPORT_LIMIT_PER_HOUR`). IP tidak disimpan, hanya HMAC-nya.
         Tanpa login. Dikerjakan di T23.
       security: []
       parameters:
@@ -1671,7 +1727,7 @@ paths:
                   code: REPORT_DUPLICATE
                   message: Anda sudah melaporkan toko ini hari ini.
         '422':
-          description: Kategori kosong atau tidak dikenal, atau keterangan kosong untuk `lainnya`
+          description: Kategori kosong atau tidak dikenal, atau keterangan kosong atau lebih dari 500 karakter untuk `lainnya`
           content:
             application/json:
               schema:

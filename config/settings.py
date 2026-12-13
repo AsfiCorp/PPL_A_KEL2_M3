@@ -224,8 +224,34 @@ SIGNED_URL_SECONDS = int(os.environ.get('SIGNED_URL_SECONDS', '600'))
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Email M3 (T23): penangguhan, banding, dan pengaktifan kembali.
+# Isi env SMTP di Vercel, jangan di-commit. Tanpa EMAIL_HOST, email hanya dicetak ke log.
+_email_host = os.environ.get('EMAIL_HOST', '')
+if _email_host:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': _email_host,
+                'port': int(os.environ.get('EMAIL_PORT', '587')),
+                'username': os.environ.get('EMAIL_HOST_USER', ''),
+                'password': os.environ.get('EMAIL_HOST_PASSWORD', ''),
+                'use_tls': os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true',
+                'timeout': 10,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '') or os.environ.get(
+    'EMAIL_HOST_USER', 'no-reply@araya-hub.local'
+)
+# Penerima email "banding masuk". Kosong = email ke admin tidak dikirim.
+M3_ADMIN_EMAIL = os.environ.get('M3_ADMIN_EMAIL', '')
+
+# Laporan pembeli (T23): batas laporan dari satu jaringan per jam (429 kalau lewat).
+M3_REPORT_LIMIT_PER_HOUR = int(os.environ.get('M3_REPORT_LIMIT_PER_HOUR', '10'))
