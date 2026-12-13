@@ -39,6 +39,14 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
+# Domain portal M1, dipisah koma, misalnya https://<domain-portal-m1>.
+# Dibutuhkan saat form M3 dikirim dari halaman /m3/... di domain portal.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
 
 # Application definition
 
@@ -153,7 +161,14 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = '/static/'
+# Base path portal M1 (Panduan Integrasi M3 bagian 2.2).
+# Production lewat portal: M3_BASE_PATH=/m3. Lokal dan domain M3 langsung: kosong.
+# Rewrite M1 membuang /m3 sebelum request sampai ke M3, jadi urls.py tidak berubah.
+M3_BASE_PATH = os.environ.get('M3_BASE_PATH', '').strip().rstrip('/')
+if M3_BASE_PATH:
+    FORCE_SCRIPT_NAME = M3_BASE_PATH  # {% url %} dan redirect() menghasilkan /m3/...
+# WhiteNoise membuang FORCE_SCRIPT_NAME dari STATIC_URL, jadi file tetap disajikan dari /static/
+STATIC_URL = f'{M3_BASE_PATH}/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 

@@ -6,6 +6,11 @@
     // - GET  /api/m3/v1/partners/{partner_id}/ (Cek Status Pendaftaran M3-US3)
     // =========================================================================
 
+    // Base path halaman M3 dari <body data-base>: "/m3/" lewat portal M1, "/" di lokal.
+    // API tetap dipanggil dengan path absolut /api/m3/v1/..., karena M1 punya rewrite sendiri untuk /api/m3.
+    const BASE_PATH = (document.body?.dataset.base || '').replace(/\/$/, '');
+    const m3Url = (path) => `${BASE_PATH}${path}`;
+
     const getCsrfToken = () => {
         const input = document.querySelector('[name=csrfmiddlewaretoken]');
         if (input) return input.value;
@@ -362,9 +367,9 @@
                     }));
                     if (partnerId) {
                         sessionStorage.setItem('current_partner_id', partnerId);
-                        window.location.href = `/pendaftaran-partner/status/?partner_id=${encodeURIComponent(partnerId)}`;
+                        window.location.href = m3Url(`/pendaftaran-partner/status/?partner_id=${encodeURIComponent(partnerId)}`);
                     } else {
-                        window.location.href = '/pendaftaran-partner/status/';
+                        window.location.href = m3Url('/pendaftaran-partner/status/');
                     }
                 } else {
                     // Penanganan galat validasi dari REST API (422 / 409)
