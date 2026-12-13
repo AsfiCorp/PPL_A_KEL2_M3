@@ -943,7 +943,7 @@ paths:
       tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
       summary: Setujui pendaftaran (M3-US2 AC-1, AC-4)
       description: |
-        `pending` → `terverifikasi`. Setelah itu M3 membuat akun login partner di M1 lewat `POST /api/m1/v1/users`, memakai token admin M3 yang sedang login.
+        `pending` → `terverifikasi`. Setelah itu M3 membuat akun login partner di M1 lewat `POST /api/m1/v1/users`, memakai header `X-Service-Key` milik M3 (server ke server, bukan token admin).
         Kalau M1 gagal atau tidak bisa dihubungi, status tetap `terverifikasi` dan `m1_user_id` bernilai `null` (ditampilkan "menunggu akun M1").
         Hasil pembuatan akun dikirim di field `m1_account`. Kalau `created` bernilai `false`, admin bisa mencoba lagi lewat `POST /admin/partners/{id}/m1-account`.
         Mengirim event `partner.approved` ke M5. Permission: `partner.vendor.approve`. Dikerjakan di T22.
@@ -1043,7 +1043,7 @@ paths:
       tags: ["[SPRINT 2] Verifikasi Pendaftaran Partner (M3-US2)"]
       summary: Coba lagi pembuatan akun M1 (M3-US2)
       description: |
-        Dipakai kalau saat approve akun M1 gagal dibuat (`m1_user_id` masih `null`). M3 memanggil lagi `POST /api/m1/v1/users` dengan token admin yang sedang login.
+        Dipakai kalau saat approve akun M1 gagal dibuat (`m1_user_id` masih `null`). M3 memanggil lagi `POST /api/m1/v1/users` dengan header `X-Service-Key` milik M3.
         Hanya untuk partner `terverifikasi` atau `ditangguhkan` yang belum punya akun M1. Kalau email sudah terdaftar di M1, akun yang ada ditautkan.
         Tanpa body. Dikerjakan di T22.
       parameters:
