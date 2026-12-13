@@ -69,7 +69,9 @@ def get_me(token):
 
 # ---------------------------------------------------------------------------
 # Akun partner di M1 (T22): dibuat saat admin M3 menyetujui pendaftaran.
-# Token admin M3 yang sedang login diteruskan ke M1.
+# POST /users memakai X-Service-Key milik M3 (env M3_SERVICE_KEY), karena M1
+# hanya menerima kunci itu atau token Super Admin. Selama kunci belum diisi,
+# token admin yang sedang login diteruskan (hanya berhasil untuk Super Admin).
 # ---------------------------------------------------------------------------
 
 class M1RequestError(Exception):
@@ -82,10 +84,15 @@ class M1RequestError(Exception):
         self.message = message
 
 
-def _m1_json(method, path, token, payload=None):
+def _m1_json(method, path, token=None, payload=None, service_key=None):
     url = f"{settings.M1_BASE_URL.rstrip('/')}/api/m1/v1{path}"
     data = json.dumps(payload).encode() if payload is not None else None
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    headers = {"Accept": "application/json"}
+    if service_key:
+        # Kunci antar-server. Jangan dicatat di log dan jangan dikirim ke browser.
+        headers["X-Service-Key"] = service_key
+    else:
+        headers["Authorization"] = f"Bearer {token}"
     if data is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -107,8 +114,12 @@ def _m1_json(method, path, token, payload=None):
 
 
 def create_user(token, payload):
-    """`POST /api/m1/v1/users`. Kembalikan `data` akun baru (berisi `id`)."""
-    body = _m1_json("POST", "/users", token, payload)
+    """`POST /api/m1/v1/users`. Kembalikan `data` akun baru (berisi `id`).
+
+    Memakai X-Service-Key kalau `M3_SERVICE_KEY` diisi, kalau tidak memakai `token`.
+    """
+    service_key = getattr(settings, "M3_SERVICE_KEY", "")
+    body = _m1_json("POST", "/users", token, payload, service_key=service_key)
     data = body.get("data") if isinstance(body, dict) else None
     if not isinstance(data, dict) or "id" not in data:
         raise M1Unavailable("Respons M1 /users tidak berisi id akun")
