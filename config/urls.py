@@ -7,6 +7,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from partners.views import PartnerListCreateView, api_docs, openapi_yaml
 from partners.public_api import PartnerPublicDetailView, RegistrationStatusView
+from partners.suspension_api import AppealCreateView, AppealFormView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -20,6 +21,11 @@ urlpatterns = [
     # Cek status pendaftaran pakai email usaha (M3-US3, T37)
     path('api/m3/v1/registrations', RegistrationStatusView.as_view(), name='registration-status-api'),
     path('api/m3/v1/registrations/', RegistrationStatusView.as_view()),
+    # Banding partner yang ditangguhkan (M3-US4, T23)
+    path('api/m3/v1/appeals/form', AppealFormView.as_view(), name='appeal-form-api'),
+    path('api/m3/v1/appeals/form/', AppealFormView.as_view()),
+    path('api/m3/v1/appeals', AppealCreateView.as_view(), name='appeal-create-api'),
+    path('api/m3/v1/appeals/', AppealCreateView.as_view()),
     path('api/m3/v1/docs/', api_docs, name='api-docs'),
     path('api/m3/v1/openapi.yaml', openapi_yaml, name='openapi-yaml'),
     # API admin M3: verifikasi pendaftaran (T22)
