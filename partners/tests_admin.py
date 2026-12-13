@@ -240,7 +240,7 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         res = self.approve(p)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["m1_account"], {
-            "created": False, "message": "Admin M3 belum diizinkan membuat akun di M1."})
+            "created": False, "message": "Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem."})
         p.refresh_from_db()
         self.assertEqual(p.status, "terverifikasi")
         self.assertIsNone(p.m1_user_id)
@@ -277,7 +277,7 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         p = make_partner("a")
         body = self.approve(p).json()
         self.assertEqual(body["m1_account"], {
-            "created": False, "message": "Email usaha sudah dipakai akun lain di M1."})
+            "created": False, "message": "Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."})
         p.refresh_from_db()
         self.assertIsNone(p.m1_user_id)
 

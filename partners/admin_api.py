@@ -53,8 +53,8 @@ MSG_M1_EXISTS = "Akun login partner sudah ada di M1."
 MSG_M1_NO_PASSWORD = (
     "Password pendaftaran tidak tersedia, sehingga akun M1 tidak bisa dibuat otomatis."
 )
-MSG_M1_FORBIDDEN = "Admin M3 belum diizinkan membuat akun di M1."
-MSG_M1_DUPLICATE = "Email usaha sudah dipakai akun lain di M1."
+MSG_M1_FORBIDDEN = "Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem."
+MSG_M1_DUPLICATE = "Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."
 MSG_M1_REJECTED = "M1 menolak data akun partner."
 MSG_M1_DOWN = "M1 tidak dapat dihubungi. Coba lagi beberapa saat."
 

@@ -542,8 +542,8 @@ components:
             - Akun login partner berhasil dibuat di M1.
             - Akun partner sudah ada di M1 dan berhasil ditautkan.
             - Akun login partner sudah ada di M1.
-            - Admin M3 belum diizinkan membuat akun di M1.
-            - Email usaha sudah dipakai akun lain di M1.
+            - Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem.
+            - Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya.
             - M1 menolak data akun partner.
             - M1 tidak dapat dihubungi. Coba lagi beberapa saat.
             - Password partner tidak tersedia (pesan lengkap dari M3).
