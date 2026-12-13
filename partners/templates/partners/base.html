@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{% static 'partners/site.css' %}">
     <script src="{% static 'partners/site.js' %}" defer></script>
 </head>
-<body>
+<body data-base="{% url 'partner_ui:home' %}">
     <header class="topbar">
         <div class="topbar-inner">
             <a class="brand" href="{% url 'partner_ui:home' %}" aria-label="Araya Bisnis Hub, beranda">
