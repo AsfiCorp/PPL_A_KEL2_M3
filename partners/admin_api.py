@@ -8,7 +8,7 @@ Semua endpoint di sini hanya untuk admin M3 (login M1 + role admin M3, lihat T21
     POST /api/m3/v1/admin/partners/{id}/m1-account  Coba Lagi membuat akun M1
 
 Saat approve, akun partner dibuat di M1 lewat `POST /api/m1/v1/users` memakai
-token admin M3 yang sedang login. Kalau M1 gagal, status tetap `terverifikasi`
+X-Service-Key milik M3 (lihat m1_client.create_user). Kalau M1 gagal, status tetap `terverifikasi`
 dan `m1_user_id` kosong ("menunggu akun M1"); admin menekan Coba Lagi.
 
 `banding_menunggu` diisi setelah tabel banding ada (T23); sementara selalu false.
@@ -47,16 +47,16 @@ MSG_ALASAN_PENOLAKAN_WAJIB = "Alasan penolakan wajib diisi."
 MSG_APPROVED = "Pendaftaran partner disetujui."
 MSG_REJECTED = "Pendaftaran partner ditolak."
 
-MSG_M1_CREATED = "Akun login partner berhasil dibuat di M1."
-MSG_M1_LINKED = "Akun partner sudah ada di M1 dan berhasil ditautkan."
-MSG_M1_EXISTS = "Akun login partner sudah ada di M1."
+MSG_M1_CREATED = "Akun login partner berhasil dibuat."
+MSG_M1_LINKED = "Akun login partner sudah ada dan berhasil ditautkan."
+MSG_M1_EXISTS = "Akun login partner sudah ada."
 MSG_M1_NO_PASSWORD = (
-    "Password pendaftaran tidak tersedia, sehingga akun M1 tidak bisa dibuat otomatis."
+    "Password pendaftaran tidak tersedia, sehingga akun login partner tidak bisa dibuat otomatis."
 )
-MSG_M1_FORBIDDEN = "Admin M3 belum diizinkan membuat akun di M1."
-MSG_M1_DUPLICATE = "Email usaha sudah dipakai akun lain di M1."
-MSG_M1_REJECTED = "M1 menolak data akun partner."
-MSG_M1_DOWN = "M1 tidak dapat dihubungi. Coba lagi beberapa saat."
+MSG_M1_FORBIDDEN = "Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem."
+MSG_M1_DUPLICATE = "Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."
+MSG_M1_REJECTED = "Data akun partner ditolak oleh sistem akun."
+MSG_M1_DOWN = "Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat."
 
 
 def normalize_status(value):
