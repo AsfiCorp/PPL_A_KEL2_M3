@@ -232,4 +232,55 @@ Atau via Django runner:
 ```bash
 ./venv/bin/python manage.py test partners -v 2
 ```
-Seluruh 53 test suite (unit tests, UI stepper & landing page tests, dan QA acceptance tests) berjalan otomatis dengan status kelulusan 100%.
+Pada baseline `test` yang diverifikasi lokal, suite `python manage.py test partners -v 1` menjalankan 170 test dengan 0 failure dan 0 error. Jumlah test dapat berubah mengikuti branch dan commit; CI adalah sumber status kelulusan pada Pull Request.
+
+### Panduan QA Sprint 2 dan CI
+
+Test Sprint 2 tersedia pada file berikut:
+
+- `partners/tests_auth.py`: T21, autentikasi M1 dan hak akses admin.
+- `partners/tests_admin.py`: T22, daftar, approve, reject, dan integrasi M1 dengan mock.
+- `partners/tests_suspension.py`: T23, suspend, banding, reactivate, dan email.
+- `partners/tests_errors.py`: kontrak error seragam.
+- `partners/tests_base_path.py`: routing dan base path integrasi.
+- `partners/tests_qa.py`: acceptance dan regression test QA.
+
+Jalankan validasi lengkap dari root repository:
+
+```bash
+# Windows
+venv\Scripts\python.exe manage.py check
+venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+venv\Scripts\python.exe manage.py test partners -v 2
+
+# Linux/macOS
+./venv/bin/python manage.py check
+./venv/bin/python manage.py makemigrations --check --dry-run
+./venv/bin/python manage.py test partners -v 2
+```
+
+Alur branch wajib adalah:
+
+```text
+feature/<role-task> -> test -> main
+```
+
+Pull Request feature hanya boleh ditujukan ke `test`. Workflow
+`.github/workflows/ci.yml` menjalankan migration check, seluruh test suite, QA
+Sprint 2, serta regression/security test. Jika salah satu test gagal, required
+status check harus gagal sehingga PR tidak boleh di-merge. GitHub branch
+protection perlu menjadikan job `QA Gate - Migrations & Automated Tests` sebagai
+required check pada `test` dan `main`.
+
+CI tidak memberikan approval review palsu. Approval tetap dilakukan oleh
+reviewer yang ditunjuk; CI hanya menghasilkan status pass/fail. Setelah merge ke
+`test`, full regression wajib dijalankan ulang. `main` hanya menerima perubahan
+dari `test` setelah QA sign-off, CI hijau, dan tidak ada defect blocker,
+critical, atau high yang masih terbuka.
+
+Dokumen QA Sprint 2:
+
+- `docs/QA_STRATEGY_SPRINT_2.md`
+- `docs/QA_TEST_MATRIX_SPRINT_2.md`
+- `docs/QA_DEFECT_LOG_SPRINT_2.md`
+- `docs/QA_REPORT_SPRINT_2.md`

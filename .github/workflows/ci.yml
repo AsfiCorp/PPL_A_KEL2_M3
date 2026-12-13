@@ -13,7 +13,7 @@ on:
 
 jobs:
   test:
-    name: Run Migrations & Automated Tests
+    name: QA Gate - Migrations & Automated Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -38,3 +38,11 @@ jobs:
       - name: Run Unit Tests
         run: |
           python manage.py test partners -v 2
+
+      - name: Run QA Sprint 2 Test Suite
+        run: |
+          python manage.py test partners.tests_auth partners.tests_admin partners.tests_suspension partners.tests_errors partners.tests_qa -v 2
+
+      - name: Run Integration and Security Regression Tests
+        run: |
+          python manage.py test partners.tests_base_path partners.tests_errors partners.tests_suspension -v 2
