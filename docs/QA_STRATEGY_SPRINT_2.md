@@ -1,48 +1,46 @@
-# QA Strategy Sprint 2 — Athaillah
+# QA Strategy Sprint 2 — T29
 
-## Scope task QA
+This plan is derived from the new Sprint 2 acceptance criteria, not the Sprint 1 registration matrix. It covers M3-US2, M3-US4, and retrospective T37–T42 assigned to Athaillah.
 
-| Task | Scope | Dependency | Status |
+## M3-US2 — Verifikasi Pendaftaran
+
+| AC | Scenario | Expected result | Level |
 |---|---|---|---|
-| T29 | Test plan berdasarkan AC M3-US2, M3-US4, retro, kontrak, dan DoD | T14, T15, T17 | Ready for review |
-| T30 | Automated test US2 dengan M1 mock | T21, T22 | Automated PASS |
-| T31 | Automated test US4, banding, email | T23, T24 | Automated PASS; external pending |
-| T32 | Integration test M1/M4/M5, K-03/K-06 | T17, T21–T24, T37 | Blocked |
-| T33 | Acceptance test URL Vercel | T21–T28, T37–T39 | Pending |
-| T42 | Automated test status email dan privacy K-06 | T37, T38 | Automated coverage; acceptance pending |
+| US2-1 | Admin approves pending partner | `terverifikasi`, platform eligible, M1 account requested | Automated mock + integration pending |
+| US2-2 | Admin rejects with reason | `ditolak`, reason stored/exposed | Automated + UI pending |
+| US2-3 | Admin opens verification management | Partner list/status/filter/search contract works | API automated + UI pending |
+| US2-4 | M1 account creation fails after approval | Verified with waiting-for-M1 marker/retry state | Automated mock |
+| US2-5 | Reject without reason | Agreed `422` error contract | Automated |
+| US2-6 | Filter/search registrations | Matching records only | API automated + UI pending |
 
-## Test levels
+Security: no token `401`, invalid token `401`, non-admin `403`, M1 unavailable `503`.
 
-1. Automated unit/API: deterministic dan memakai mock M1 jika dependency eksternal belum tersedia.
-2. Integration: M1/M4/M5 staging, event, status, dan kontrak antarmodul.
-3. Acceptance: URL Vercel, UI, email, dan data uji aman.
+## M3-US4 — Suspend, Appeal, Reactivate
 
-## Acceptance coverage
+| AC | Scenario | Expected result | Level |
+|---|---|---|---|
+| US4-1 | Suspend verified partner with reason | `ditangguhkan`, reason stored, hidden from catalog, notification requested | Automated + integration pending |
+| US4-2 | Reactivate after appeal | Active/verified and eligible for catalog | Automated transition + integration pending |
+| US4-3 | Open management | Partners and pending appeals follow contract | API automated + UI pending |
+| US4-4 | Submit appeal | One pending appeal stored; admin notified | Automated + integration pending |
+| US4-5 | Reactivate without appeal | `409` transition error | Automated |
+| US4-6 | Reject appeal with reason | Remains suspended; reason delivered/stored | Automated + email pending |
+| US4-7 | Missing suspend/rejection reason | Agreed `422` error contract | Automated |
 
-- M3-US2: `401`, `403`, M1 `503`, daftar, approve, reject, alasan wajib, sinkronisasi akun M1.
-- M3-US4: suspend, appeal, duplicate appeal `409`, reactivate transition, reject appeal, email, status/catalog visibility.
-- T42: status email, unknown email `404`, K-06 verified-only, tanpa NIK/tanggal lahir/private-file URL.
+## Retrospective T37/T42
+
+| AC | Scenario | Expected result | Level |
+|---|---|---|---|
+| RETRO-1 | Status lookup with registered email | Correct status without private data | Automated |
+| RETRO-2 | Unknown email | `404` standard envelope | Automated |
+| RETRO-3 | K-06 pending/rejected/suspended | Not listed publicly | Automated + deployed pending |
+| RETRO-4 | K-06 response inspection | No NIK, birth date, or private-file URL | Automated privacy + deployed pending |
 
 ## Status policy
 
-- PASS: test dijalankan dan expected terpenuhi.
-- BLOCKED: dependency belum tersedia; bukan PASS.
-- PENDING: test manual/environment belum dijalankan.
-- FAIL: actual menyimpang dan memiliki evidence.
-- VERIFIED: perbaikan diretest dan regression lulus.
+- PASS automated: deterministic local test passes.
+- PENDING: manual/deployment evidence remains.
+- BLOCKED: required external environment unavailable.
+- FAIL: reproducible expected/actual mismatch.
 
-## Exit criteria
-
-- Automated suite dan migration check lulus.
-- T32/T33 selesai dengan evidence eksternal.
-- Tidak ada blocker/critical/high terbuka.
-- Report, matrix, defect log, dan retest evidence diperbarui.
-- QA sign-off setelah merge candidate di `test` diverifikasi ulang.
-
-## Branch policy
-
-```text
-feature/T29-* / feature/T42-* -> test -> main
-```
-
-QA tidak push langsung ke `test` atau `main`.
+Sprint 1 tests are regression protection only, not the Sprint 2 acceptance specification. Mocked tests do not prove live M1/M4/M5, real email, or Vercel behavior.
