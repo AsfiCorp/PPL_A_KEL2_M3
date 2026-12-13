@@ -216,7 +216,7 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         p = make_partner("a", unit=3)
         body = self.approve(p).json()
         self.assertEqual(body["m1_account"], {"created": True,
-                                              "message": "Akun login partner berhasil dibuat di M1."})
+                                              "message": "Akun login partner berhasil dibuat."})
         self.assertEqual(body["data"]["m1_user_id"], 501)
         token, payload = self.create_user.call_args.args
         self.assertEqual(token, "token-admin")  # token admin M3 diteruskan ke M1
@@ -258,7 +258,7 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         self.create_user.side_effect = M1RequestError(422, "VALIDATION_ERROR", "Data yang dikirim tidak valid")
         body = self.approve(make_partner("a")).json()
         self.assertEqual(body["m1_account"]["message"],
-                         "M1 menolak data akun partner. Data yang dikirim tidak valid")
+                         "Data akun partner ditolak oleh sistem akun. Data yang dikirim tidak valid")
 
     def test_email_duplikat_ditautkan_lewat_partner_id(self):
         self.create_user.side_effect = M1RequestError(409, "EMAIL_DUPLICATE")
@@ -266,7 +266,7 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         p = make_partner("a")
         body = self.approve(p).json()
         self.assertEqual(body["m1_account"]["message"],
-                         "Akun partner sudah ada di M1 dan berhasil ditautkan.")
+                         "Akun login partner sudah ada dan berhasil ditautkan.")
         self.find_user.assert_called_once_with("token-admin", p.id)
         p.refresh_from_db()
         self.assertEqual(p.m1_user_id, 77)
@@ -307,7 +307,7 @@ class AdminM1AccountRetryTest(AdminApiTestBase):
         self.assertEqual(res.status_code, 502)
         self.assertEqual(res.json()["error"], {
             "code": "M1_ACCOUNT_FAILED",
-            "message": "M1 tidak dapat dihubungi. Coba lagi beberapa saat."})
+            "message": "Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat."})
 
     def test_coba_lagi_status_atau_akun_tidak_sesuai_409(self):
         pending = make_partner("a", "pending")

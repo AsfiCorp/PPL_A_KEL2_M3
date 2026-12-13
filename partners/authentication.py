@@ -18,7 +18,7 @@ from .m1_client import M1Unavailable, get_me
 
 MSG_UNAUTHENTICATED = "Sesi tidak valid atau telah berakhir, silakan login kembali"
 MSG_FORBIDDEN = "Anda tidak memiliki akses untuk melakukan aksi ini"
-MSG_M1_UNAVAILABLE = "Layanan autentikasi Modul 1 tidak dapat dihubungi"
+MSG_M1_UNAVAILABLE = "Layanan login sedang tidak dapat dihubungi. Coba lagi beberapa saat."
 
 
 class M1ServiceUnavailable(exceptions.APIException):

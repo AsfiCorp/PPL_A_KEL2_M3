@@ -539,15 +539,15 @@ components:
           type: string
           description: |
             Salah satu pesan berikut:
-            - Akun login partner berhasil dibuat di M1.
-            - Akun partner sudah ada di M1 dan berhasil ditautkan.
-            - Akun login partner sudah ada di M1.
+            - Akun login partner berhasil dibuat.
+            - Akun login partner sudah ada dan berhasil ditautkan.
+            - Akun login partner sudah ada.
             - Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem.
             - Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya.
-            - M1 menolak data akun partner.
-            - M1 tidak dapat dihubungi. Coba lagi beberapa saat.
+            - Data akun partner ditolak oleh sistem akun.
+            - Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat.
             - Password partner tidak tersedia (pesan lengkap dari M3).
-          example: Akun login partner berhasil dibuat di M1.
+          example: Akun login partner berhasil dibuat.
 
     SuccessMessage:
       type: object
@@ -1061,7 +1061,7 @@ paths:
                     example: true
                   message:
                     type: string
-                    example: Akun login partner berhasil dibuat di M1.
+                    example: Akun login partner berhasil dibuat.
                   data:
                     $ref: '#/components/schemas/AdminPartner'
         '401':
@@ -1091,7 +1091,7 @@ paths:
                 success: false
                 error:
                   code: M1_ACCOUNT_FAILED
-                  message: M1 tidak dapat dihubungi. Coba lagi beberapa saat.
+                  message: Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat.
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
