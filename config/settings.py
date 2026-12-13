@@ -69,6 +69,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # Error di /api/ selalu JSON (404 alamat tidak ada, 500 tanpa traceback)
+    'partners.middleware.ApiErrorMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -77,6 +79,11 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'config.urls'
+
+# Semua error DRF memakai amplop {success: false, error: {code, message}}
+REST_FRAMEWORK = {
+    'EXCEPTION_HANDLER': 'partners.authentication.m3_exception_handler',
+}
 
 TEMPLATES = [
     {

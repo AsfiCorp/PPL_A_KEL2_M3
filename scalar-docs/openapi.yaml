@@ -31,6 +31,12 @@ info:
     - `error.code` ditulis HURUF_BESAR. `error.fields` hanya ada di 422.
     - Tanggal memakai ISO 8601 dengan offset `+07:00`.
     - Endpoint publik ditandai `security: []`.
+    - Semua error di alamat `/api/` selalu JSON dengan amplop yang sama, termasuk error dari framework. Frontend cukup membaca `error.code` dan menampilkan `error.message` ke pengguna:
+      - `400 BAD_REQUEST`: body bukan JSON yang valid.
+      - `404 NOT_FOUND`: alamat API tidak ada (misalnya salah ketik path).
+      - `405 METHOD_NOT_ALLOWED`: metode HTTP salah (misalnya `PUT` ke endpoint yang hanya menerima `GET`/`POST`). Header `Allow` berisi metode yang diterima.
+      - `415 UNSUPPORTED_MEDIA_TYPE`: `Content-Type` selain JSON, `multipart/form-data`, atau `application/x-www-form-urlencoded`.
+      - `500 INTERNAL_ERROR`: error tak terduga di server. Pesan tidak berisi detail teknis.
 
 servers:
   - url: https://araya-business-hub-m3.vercel.app/api/m3/v1
@@ -133,7 +139,7 @@ components:
             success: false
             error:
               code: UNAUTHENTICATED
-              message: Silakan login terlebih dahulu.
+              message: Sesi tidak valid atau telah berakhir, silakan login kembali
     Forbidden:
       description: Login sah, tetapi bukan admin M3
       content:
@@ -144,7 +150,7 @@ components:
             success: false
             error:
               code: FORBIDDEN
-              message: Anda tidak memiliki akses ke halaman ini.
+              message: Anda tidak memiliki akses untuk melakukan aksi ini
     NotFound:
       description: Data tidak ditemukan
       content:
@@ -168,11 +174,62 @@ components:
               code: INVALID_STATUS_TRANSITION
               message: Status partner tidak sesuai untuk aksi ini.
     ValidationError:
-      description: Isian wajib kosong atau tidak valid
+      description: Isian wajib kosong atau tidak valid. `error.fields` berisi pesan per field.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: Email Usaha wajib diisi.
+              fields:
+                email: Email Usaha wajib diisi.
+    BadRequest:
+      description: Body bukan JSON yang valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: BAD_REQUEST
+              message: Format data yang dikirim tidak valid.
+    MethodNotAllowed:
+      description: Metode HTTP tidak diterima di alamat ini. Header `Allow` berisi metode yang diterima.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: METHOD_NOT_ALLOWED
+              message: Metode tidak diizinkan untuk alamat ini.
+    UnsupportedMediaType:
+      description: "`Content-Type` tidak didukung"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: UNSUPPORTED_MEDIA_TYPE
+              message: Jenis data yang dikirim tidak didukung. Gunakan JSON atau form-data.
+    InternalError:
+      description: Error tak terduga di server. Tidak berisi detail teknis.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: INTERNAL_ERROR
+              message: Terjadi kesalahan di server. Coba lagi beberapa saat.
     M1Unavailable:
       description: M1 tidak bisa dihubungi saat mengecek token
       content:
@@ -203,7 +260,8 @@ components:
                 Kode error yang dipakai M3:
                 `VALIDATION_ERROR` (422), `EMAIL_INVALID` (422), `EMAIL_DUPLICATE` (409), `NIK_DUPLICATE` (409),
                 `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
-                `INVALID_STATUS_TRANSITION` (409), `APPEAL_PENDING` (409), `REPORT_DUPLICATE` (409), `TOO_MANY_REQUESTS` (429), `M1_UNAVAILABLE` (503).
+                `INVALID_STATUS_TRANSITION` (409), `APPEAL_PENDING` (409), `REPORT_DUPLICATE` (409), `TOO_MANY_REQUESTS` (429), `M1_UNAVAILABLE` (503),
+                `BAD_REQUEST` (400), `METHOD_NOT_ALLOWED` (405), `UNSUPPORTED_MEDIA_TYPE` (415), `INTERNAL_ERROR` (500), `M1_ACCOUNT_FAILED` (502).
               example: VALIDATION_ERROR
             message:
               type: string
@@ -736,17 +794,35 @@ paths:
                     example: Pendaftaran partner berhasil dikirim dan menunggu verifikasi.
                   data:
                     $ref: '#/components/schemas/RegistrationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
-          description: Email usaha (`EMAIL_DUPLICATE`) atau NIK (`NIK_DUPLICATE`) sudah terdaftar
+          description: Email usaha (`EMAIL_DUPLICATE`) atau NIK pemilik (`NIK_DUPLICATE`) sudah dipakai pendaftaran lain. Kalau keduanya sama, yang dikirim `EMAIL_DUPLICATE`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                success: false
-                error:
-                  code: EMAIL_DUPLICATE
-                  message: Email sudah terdaftar.
+              examples:
+                email:
+                  summary: Email usaha sudah terdaftar
+                  value:
+                    success: false
+                    error:
+                      code: EMAIL_DUPLICATE
+                      message: Email sudah terdaftar.
+                      fields:
+                        email_usaha: Email sudah terdaftar.
+                nik:
+                  summary: NIK sudah terdaftar
+                  value:
+                    success: false
+                    error:
+                      code: NIK_DUPLICATE
+                      message: NIK sudah terdaftar.
+                      fields:
+                        nik: NIK sudah terdaftar.
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           description: Isian wajib kosong (`VALIDATION_ERROR`) atau format email salah (`EMAIL_INVALID`)
           content:
@@ -760,6 +836,8 @@ paths:
                   message: Format email tidak valid.
                   fields:
                     email_usaha: Format email tidak valid.
+        '500':
+          $ref: '#/components/responses/InternalError'
 
     get:
       tags: ["[SPRINT 1] Katalog Partner (K-06)"]
@@ -812,11 +890,18 @@ paths:
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
         '400':
-          description: Nilai `status` selain `terverifikasi`
+          description: Filter tidak valid, misalnya `status` selain `terverifikasi` atau `unit_usaha_id` bukan angka
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: BAD_REQUEST
+                  message: Parameter status hanya boleh bernilai terverifikasi.
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /partners/{id}:
     get:
@@ -843,6 +928,8 @@ paths:
                     $ref: '#/components/schemas/PublicPartner'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /registrations:
     get:
@@ -876,6 +963,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   # =========================================================================
   # [SPRINT 2] VERIFIKASI PENDAFTARAN (M3-US2)
@@ -935,6 +1024,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -975,6 +1066,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/InvalidTransition'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1014,6 +1107,8 @@ paths:
                     example: Pendaftaran partner ditolak.
                   data:
                     $ref: '#/components/schemas/AdminPartner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1035,6 +1130,8 @@ paths:
                   message: Alasan penolakan wajib diisi.
                   fields:
                     alasan_penolakan: Alasan penolakan wajib diisi.
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1081,6 +1178,8 @@ paths:
                 error:
                   code: INVALID_STATUS_TRANSITION
                   message: Status partner tidak sesuai untuk aksi ini.
+        '500':
+          $ref: '#/components/responses/InternalError'
         '502':
           description: M1 gagal membuat akun. Pesan berisi alasan dari `M1AccountResult.message`.
           content:
@@ -1139,6 +1238,8 @@ paths:
                     example: Partner ditangguhkan.
                   data:
                     $ref: '#/components/schemas/AdminPartner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1160,6 +1261,8 @@ paths:
                   message: Alasan penangguhan wajib diisi.
                   fields:
                     alasan_penangguhan: Alasan penangguhan wajib diisi.
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1206,6 +1309,8 @@ paths:
                 error:
                   code: INVALID_STATUS_TRANSITION
                   message: Partner belum mengajukan banding.
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1233,6 +1338,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/InvalidTransition'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1266,6 +1373,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1310,6 +1419,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /appeals:
     post:
@@ -1356,6 +1467,8 @@ paths:
                     example: Banding terkirim. Mohon tunggu keputusan admin.
                   data:
                     $ref: '#/components/schemas/Appeal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           description: Tanpa token dan tanpa Bearer, atau token link tidak valid atau sudah tidak berlaku
           content:
@@ -1386,6 +1499,8 @@ paths:
                   message: Isi banding wajib diisi.
                   fields:
                     isi_banding: Isi banding wajib diisi.
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /admin/appeals:
     get:
@@ -1427,6 +1542,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1466,6 +1583,8 @@ paths:
                     example: Banding ditolak.
                   data:
                     $ref: '#/components/schemas/Appeal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1491,6 +1610,8 @@ paths:
                   message: Alasan penolakan banding wajib diisi.
                   fields:
                     alasan: Alasan penolakan banding wajib diisi.
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1534,6 +1655,8 @@ paths:
               example:
                 success: true
                 message: Terima kasih, laporan Anda sudah kami terima.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1571,6 +1694,8 @@ paths:
                 error:
                   code: TOO_MANY_REQUESTS
                   message: Terlalu banyak laporan. Coba lagi nanti.
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /admin/reports:
     get:
@@ -1620,6 +1745,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1658,6 +1785,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
@@ -1722,6 +1851,8 @@ paths:
                         example: 1
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
 webhooks:
   partner.approved:

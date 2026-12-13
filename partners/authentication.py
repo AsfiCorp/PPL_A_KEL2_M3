@@ -98,10 +98,25 @@ _CODE_BY_STATUS = {
     404: "NOT_FOUND",
     405: "METHOD_NOT_ALLOWED",
     409: "CONFLICT",
+    415: "UNSUPPORTED_MEDIA_TYPE",
     422: "VALIDATION_ERROR",
     429: "TOO_MANY_REQUESTS",
+    500: "INTERNAL_ERROR",
     503: "M1_UNAVAILABLE",
 }
+
+MSG_BAD_REQUEST = "Format data yang dikirim tidak valid."
+MSG_METHOD_NOT_ALLOWED = "Metode tidak diizinkan untuk alamat ini."
+MSG_UNSUPPORTED_MEDIA_TYPE = "Jenis data yang dikirim tidak didukung. Gunakan JSON atau form-data."
+MSG_NOT_FOUND = "Alamat API tidak ditemukan."
+MSG_INTERNAL_ERROR = "Terjadi kesalahan di server. Coba lagi beberapa saat."
+
+# Pesan bawaan framework diganti agar seragam dan mudah dipahami pengguna.
+_MESSAGE_BY_EXCEPTION = (
+    (exceptions.ParseError, MSG_BAD_REQUEST),
+    (exceptions.MethodNotAllowed, MSG_METHOD_NOT_ALLOWED),
+    (exceptions.UnsupportedMediaType, MSG_UNSUPPORTED_MEDIA_TYPE),
+)
 
 
 def _first_message(value):
@@ -136,7 +151,11 @@ def m3_exception_handler(exc, context):
         code = _CODE_BY_STATUS.get(response.status_code) or str(
             getattr(exc, "default_code", "ERROR")
         ).upper()
-        error = {"code": code, "message": _first_message(getattr(exc, "detail", "")) or str(exc)}
+        message = next((msg for cls, msg in _MESSAGE_BY_EXCEPTION if isinstance(exc, cls)), None)
+        error = {
+            "code": code,
+            "message": message or _first_message(getattr(exc, "detail", "")) or str(exc),
+        }
 
     response.data = {"success": False, "error": error}
     return response

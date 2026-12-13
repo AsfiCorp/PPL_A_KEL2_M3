@@ -208,10 +208,15 @@ class PartnerListCreateView(APIView):
         # Analisis kode galat sesuai Panduan API Bersama
         email_errors = raw_errors.get('email_usaha', [])
         email_err_str = ' '.join(str(e) for e in email_errors).lower()
+        nik_err_str = ' '.join(str(e) for e in raw_errors.get('nik', [])).lower()
 
         if 'sudah terdaftar' in email_err_str or 'already exists' in email_err_str:
             error_code = 'EMAIL_DUPLICATE'
             message = 'Email sudah terdaftar.'
+            http_status = status.HTTP_409_CONFLICT
+        elif 'sudah terdaftar' in nik_err_str:
+            error_code = 'NIK_DUPLICATE'
+            message = 'NIK sudah terdaftar.'
             http_status = status.HTTP_409_CONFLICT
         elif 'tidak valid' in email_err_str or 'valid email' in email_err_str:
             error_code = 'EMAIL_INVALID'
