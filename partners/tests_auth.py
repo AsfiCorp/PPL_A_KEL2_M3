@@ -182,3 +182,55 @@ class GetMeTest(SimpleTestCase):
         with self.assertRaises(m1_client.M1Unavailable):
             m1_client.get_me("abc")
         self.assertEqual(m1_client.get_me("abc"), ME_PARTNER)
+
+
+@override_settings(M1_BASE_URL="https://m1.test/")
+class CreateUserServiceKeyTest(SimpleTestCase):
+    """T22: akun partner dibuat di M1 dengan X-Service-Key milik M3."""
+
+    PAYLOAD = {"name": "Budi", "email": "budi@contoh.id", "password": "Rahasia123",
+               "role": "partner", "partner_id": 15, "unit_usaha_id": 10}
+
+    def setUp(self):
+        patcher = mock.patch("partners.m1_client.urllib.request.urlopen")
+        self.urlopen = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.urlopen.return_value = _fake_response({"success": True, "data": {"id": 501}})
+
+    def _request(self):
+        req = self.urlopen.call_args.args[0]
+        return req, {k.lower(): v for k, v in req.header_items()}
+
+    @override_settings(M3_SERVICE_KEY="kunci-m3-untuk-test-minimal-32-byte")
+    def test_memakai_service_key_tanpa_token_admin(self):
+        user = m1_client.create_user("token-admin", self.PAYLOAD)
+        self.assertEqual(user["id"], 501)
+        req, headers = self._request()
+        self.assertEqual(req.full_url, "https://m1.test/api/m1/v1/users")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(headers["x-service-key"], "kunci-m3-untuk-test-minimal-32-byte")
+        self.assertNotIn("authorization", headers)
+        self.assertEqual(json.loads(req.data), self.PAYLOAD)
+
+    @override_settings(M3_SERVICE_KEY="")
+    def test_tanpa_service_key_memakai_token_admin(self):
+        m1_client.create_user("token-admin", self.PAYLOAD)
+        _, headers = self._request()
+        self.assertEqual(headers["authorization"], "Bearer token-admin")
+        self.assertNotIn("x-service-key", headers)
+
+    @override_settings(M3_SERVICE_KEY="kunci-salah")
+    def test_kunci_salah_401_diteruskan(self):
+        self.urlopen.side_effect = _http_error(401)
+        with self.assertRaises(m1_client.M1RequestError) as ctx:
+            m1_client.create_user("token-admin", self.PAYLOAD)
+        self.assertEqual(ctx.exception.status, 401)
+
+    @override_settings(M3_SERVICE_KEY="kunci-m3-untuk-test-minimal-32-byte")
+    def test_cari_akun_tetap_memakai_token_admin(self):
+        # Kunci M3 hanya berlaku untuk POST /users, jadi GET /users tetap pakai token.
+        self.urlopen.return_value = _fake_response({"success": True, "data": [{"id": 501}]})
+        self.assertEqual(m1_client.find_user_by_partner("token-admin", 15)["id"], 501)
+        _, headers = self._request()
+        self.assertEqual(headers["authorization"], "Bearer token-admin")
+        self.assertNotIn("x-service-key", headers)
