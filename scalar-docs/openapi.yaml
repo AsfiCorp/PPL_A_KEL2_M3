@@ -8,11 +8,13 @@ info:
 
     **Isi dokumen ini**
     - **[SPRINT 1]** Pendaftaran partner (M3-US1), cek status pendaftaran (M3-US3), dan katalog partner untuk modul lain (K-06).
-    - **[SPRINT 2]** Verifikasi pendaftaran (M3-US2), penangguhan, banding, dan pengaktifan kembali (M3-US4), ringkasan untuk dashboard M2 (K-03), status partner untuk `guard.js` di halaman M4, dan event ke M5.
+    - **[SPRINT 2]** Verifikasi pendaftaran (M3-US2), penangguhan, laporan pembeli, banding, dan pengaktifan kembali (M3-US4), ringkasan untuk dashboard M2 (K-03), status partner untuk `guard.js` di halaman M4, dan event ke M5.
 
     **Status implementasi.** Endpoint Sprint 2 adalah kontrak yang dikerjakan di Sprint 2 (7 Desember 2026 – 9 Januari 2027). Nomor task tercantum di tiap endpoint. Perubahan pada endpoint Sprint 1 (field publik K-06, kode PRT dihapus, cek status lewat email) dikerjakan di T37.
 
     **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`. Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
+
+    **Alamat halaman M3.** Path halaman ditulis dengan awalan `/m3/...`, yaitu alamat lewat portal satu website M1 (rewrite `/m3`, sesuai Panduan Integrasi Modul dari M1). Selama portal belum di-deploy, halaman publik dibuka langsung di domain M3 tanpa awalan `/m3`, misalnya `https://araya-business-hub-m3.vercel.app/lapor/12/` dan `https://araya-business-hub-m3.vercel.app/banding/?token=...`. `guard.js` baru bisa bekerja setelah portal aktif, karena token login `auth_session` hanya ada di domain portal M1.
 
     **Perubahan dari versi 1.0.0**
     - Kode `PRT-...` dihapus. `id` partner di M3 dipakai juga sebagai `partner_id` di M1, M4, dan M5.
@@ -21,6 +23,8 @@ info:
     - `POST /admin/partners/{id}/verify` diganti `/approve` dan `/reject`. `/reactivate` diganti `/activate`. Nama aksi mengikuti daftar aksi di Kelola Akses M1.
     - Penangguhan wajib disertai alasan. Pengaktifan kembali hanya bisa setelah partner mengajukan banding.
     - M4 tidak menerima event. Halaman partner M4 memasang script `guard.js` milik M3 yang memanggil `GET /partners/me/status`.
+    - Laporan pembeli: ikon bendera di tiap toko M5 membuka halaman lapor M3 (`/m3/lapor/{id}`). Laporan masuk lewat `POST /partners/{id}/reports`.
+    - Permission memakai Kontrak Standar Penulisan Slug RBAC M1 v1.1: domain `partner`, format `partner.entitas.aksi`. Slug lama `m3.partners.*` dan `m3.appeals.*` tidak dipakai lagi.
 
     **Aturan umum**
     - Semua respons memakai amplop `success` / `data` / `error`. Daftar menambah `meta` paginasi.
@@ -47,10 +51,13 @@ tags:
     description: Admin M3 menangguhkan partner dengan alasan, lalu mengaktifkannya kembali setelah ada banding.
   - name: "[SPRINT 2] Banding Partner (M3-US4)"
     description: Partner yang ditangguhkan mengajukan banding dari layar penangguhan di M4 (sudah login) atau dari link di email penangguhan (tanpa login). Admin M3 membaca dan menolak banding.
+  - name: "[SPRINT 2] Laporan Pembeli (M3-US4)"
+    description: Pembeli melaporkan toko lewat ikon bendera di tiap toko M5, yang membuka halaman lapor M3 `/m3/lapor/{id}`. Admin M3 melihat jumlah dan rekap laporan di Kelola Partner, lalu menangguhkan atau mengabaikan. Laporan tidak pernah menangguhkan partner secara otomatis.
   - name: "[SPRINT 2] Status Partner untuk M4 (M3-US4)"
     description: |
       Dipanggil script `/m3/static/partners/guard.js` buatan M3. M4 hanya memasang satu baris `<script src="/m3/static/partners/guard.js" defer></script>` di layout halaman partner.
       Kalau partner `ditangguhkan`, script menutup halaman M4 dengan layar penangguhan berisi alasan dan tombol Ajukan Banding. M4 tidak membuat tampilan, logika, atau penerima event.
+      Script membaca token login dari `auth_session`, yang hanya ada di domain portal M1. Jadi halaman M4 dan script ini dibuka lewat portal (`/m4/...` dan `/m3/static/...`). Sebelum portal aktif, script tidak menemukan token dan berhenti, sehingga halaman M4 tampil normal.
   - name: "[SPRINT 2] Ringkasan Dashboard (K-03)"
     description: Jumlah partner per status untuk dashboard M2. Hanya angka, tanpa data pribadi.
 
@@ -65,7 +72,8 @@ components:
       bearerFormat: JWT
       description: |
         Token login dari M1 (disimpan browser di `auth_session`, berlaku 8 jam). M3 mengecek token lewat `GET /api/m1/v1/me` dengan cache 5 menit.
-        Admin M3 dikenali dari `role` di `/me` (kode role admin M3 dari M1). Permission `m3.partners.*` dan `m3.appeals.*` dipakai setelah `/me` mengirim daftar permission.
+        Admin M3 dikenali dari `role` di `/me` (kode role admin M3 dari M1). Permission dipakai setelah `/me` mengirim daftar permission.
+        Permission M3 (format `partner.entitas.aksi`, Kontrak Slug RBAC M1 v1.1): `partner.vendor.view`, `partner.vendor.approve`, `partner.vendor.reject`, `partner.vendor.suspend`, `partner.vendor.activate`, `partner.appeal.view`, `partner.appeal.reject`, `partner.appeal.submit`, `partner.report.view`, `partner.report.reject`. Entitas `appeal` dan `report` belum ada di contoh kontrak, jadi menunggu persetujuan pengelola Hak Akses M1.
     serviceKey:
       type: apiKey
       in: header
@@ -195,7 +203,7 @@ components:
                 Kode error yang dipakai M3:
                 `VALIDATION_ERROR` (422), `EMAIL_INVALID` (422), `EMAIL_DUPLICATE` (409), `NIK_DUPLICATE` (409),
                 `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
-                `INVALID_STATUS_TRANSITION` (409), `APPEAL_PENDING` (409), `M1_UNAVAILABLE` (503).
+                `INVALID_STATUS_TRANSITION` (409), `APPEAL_PENDING` (409), `REPORT_DUPLICATE` (409), `TOO_MANY_REQUESTS` (429), `M1_UNAVAILABLE` (503).
               example: VALIDATION_ERROR
             message:
               type: string
@@ -407,6 +415,10 @@ components:
           type: boolean
           description: Ada banding berstatus `menunggu`. Tombol Aktifkan Kembali hanya aktif kalau `true`.
           example: false
+        laporan_baru:
+          type: integer
+          description: Jumlah laporan pembeli berstatus `baru`. Ditampilkan sebagai ikon bendera dengan angka di Kelola Partner.
+          example: 3
         created_at:
           type: string
           format: date-time
@@ -454,6 +466,46 @@ components:
           type: string
           format: date-time
           example: "2026-12-09T08:15:00+07:00"
+
+    ReportCategory:
+      type: string
+      description: |
+        Kategori laporan pembeli. Hanya untuk menyusun laporan; alasan penangguhan tetap teks bebas yang ditulis admin.
+        `pesanan_tidak_dikirim` Pesanan tidak dikirim · `produk_tidak_sesuai` Produk tidak sesuai deskripsi · `produk_dilarang` Produk dilarang · `penipuan` Penipuan · `toko_tidak_bisa_dihubungi` Toko tidak bisa dihubungi · `informasi_palsu` Informasi toko palsu · `lainnya` Lainnya (keterangan wajib).
+      enum: [pesanan_tidak_dikirim, produk_tidak_sesuai, produk_dilarang, penipuan, toko_tidak_bisa_dihubungi, informasi_palsu, lainnya]
+      example: pesanan_tidak_dikirim
+
+    Report:
+      type: object
+      description: Laporan pembeli untuk admin M3. Tidak berisi IP atau identitas pelapor.
+      properties:
+        id:
+          type: integer
+          example: 15
+        partner_id:
+          type: integer
+          example: 12
+        nama_usaha:
+          type: string
+          example: Toko Roti Barokah
+        kategori:
+          $ref: '#/components/schemas/ReportCategory'
+        keterangan:
+          type: [string, "null"]
+          description: Hanya terisi untuk kategori `lainnya`.
+          example: null
+        status:
+          type: string
+          enum: [baru, ditindaklanjuti, diabaikan]
+          example: baru
+        admin_id:
+          type: [integer, "null"]
+          description: "`user_id` admin M3 yang menindaklanjuti atau mengabaikan."
+          example: null
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-10T19:20:00+07:00"
 
     AppealForm:
       type: object
@@ -835,7 +887,7 @@ paths:
       summary: Daftar semua partner untuk admin (M3-US2, M3-US4)
       description: |
         Dipakai halaman Verifikasi (`/m3/verifikasi`) dan Kelola Partner (`/m3/kelola-partner`). Berkas KTP dan swafoto dikirim sebagai signed URL berumur pendek.
-        Permission: `m3.partners.view`. Dikerjakan di T22.
+        Permission: `partner.vendor.view`. Dikerjakan di T22.
       parameters:
         - name: status
           in: query
@@ -894,7 +946,7 @@ paths:
         `pending` → `terverifikasi`. Setelah itu M3 membuat akun login partner di M1 lewat `POST /api/m1/v1/users`, memakai token admin M3 yang sedang login.
         Kalau M1 gagal atau tidak bisa dihubungi, status tetap `terverifikasi` dan `m1_user_id` bernilai `null` (ditampilkan "menunggu akun M1").
         Hasil pembuatan akun dikirim di field `m1_account`. Kalau `created` bernilai `false`, admin bisa mencoba lagi lewat `POST /admin/partners/{id}/m1-account`.
-        Mengirim event `partner.approved` ke M5. Permission: `m3.partners.approve`. Dikerjakan di T22.
+        Mengirim event `partner.approved` ke M5. Permission: `partner.vendor.approve`. Dikerjakan di T22.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -932,7 +984,7 @@ paths:
       summary: Tolak pendaftaran dengan alasan (M3-US2 AC-2, AC-5)
       description: |
         `pending` → `ditolak`. Alasan wajib dan tampil di halaman cek status. Password yang tersimpan dihapus.
-        Permission: `m3.partners.reject`. Dikerjakan di T22.
+        Permission: `partner.vendor.reject`. Dikerjakan di T22.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       requestBody:
@@ -1055,7 +1107,8 @@ paths:
         `terverifikasi` → `ditangguhkan`. Alasan wajib diisi.
         Akun M1 partner tidak diubah: partner tetap bisa login. Lewat event `partner.suspended`, M5 menyembunyikan toko. Di halaman M4, `guard.js` membaca `GET /partners/me/status` dan menutup halaman dengan layar penangguhan.
         Partner menerima email berisi alasan dan tombol Ajukan Banding. Email yang gagal tidak membatalkan penangguhan.
-        Permission: `m3.partners.suspend`. Dikerjakan di T23.
+        Laporan pembeli berstatus `baru` untuk partner ini otomatis menjadi `ditindaklanjuti` dan ditautkan ke penangguhan ini.
+        Permission: `partner.vendor.suspend`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       requestBody:
@@ -1117,7 +1170,7 @@ paths:
       description: |
         Hanya bisa kalau partner punya banding berstatus `menunggu`. Banding ditandai `diterima`, lalu `ditangguhkan` → `terverifikasi`.
         Partner menerima email, dan event `partner.activated` membuat toko tampil lagi di M5. Layar penangguhan di M4 hilang karena `GET /partners/me/status` menjawab `boleh_beraktivitas: true`.
-        Tanpa banding yang menunggu dijawab 409. Permission: `m3.partners.activate`. Dikerjakan di T23.
+        Tanpa banding yang menunggu dijawab 409. Permission: `partner.vendor.activate`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -1162,7 +1215,7 @@ paths:
       summary: Kirim ulang email penangguhan
       description: |
         Dipakai kalau partner kehilangan email penangguhan. Link banding sama selama penangguhan yang sama masih berjalan. Status tidak berubah.
-        Permission: `m3.partners.suspend`. Dikerjakan di T23.
+        Permission: `partner.vendor.suspend`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -1264,7 +1317,7 @@ paths:
       summary: Ajukan banding (M3-US4 AC-4)
       description: |
         Hanya untuk partner `ditangguhkan`. Banding tercatat dengan status `menunggu`, dan admin M3 menerima email "banding masuk".
-        Hanya boleh satu banding `menunggu` per partner. Banding yang ditolak boleh diajukan lagi dengan link yang sama. Dikerjakan di T23.
+        Hanya boleh satu banding `menunggu` per partner. Banding yang ditolak boleh diajukan lagi dengan link yang sama. Lewat login, permission `partner.appeal.submit`; lewat link email tidak perlu login. Dikerjakan di T23.
       security:
         - {}
         - bearerAuth: []
@@ -1338,7 +1391,7 @@ paths:
     get:
       tags: ["[SPRINT 2] Banding Partner (M3-US4)"]
       summary: Daftar banding untuk admin (M3-US4 AC-3)
-      description: Dipakai halaman Kelola Partner. Permission `m3.appeals.view`. Dikerjakan di T23.
+      description: Dipakai halaman Kelola Partner. Permission `partner.appeal.view`. Dikerjakan di T23.
       parameters:
         - name: status
           in: query
@@ -1383,7 +1436,7 @@ paths:
       summary: Tolak banding dengan alasan (M3-US4 AC-6, AC-7)
       description: |
         Banding menjadi `ditolak`, status partner tetap `ditangguhkan`, dan partner menerima email berisi alasan penolakan. Partner boleh mengajukan banding lagi.
-        Permission: `m3.appeals.reject`. Dikerjakan di T23.
+        Permission: `partner.appeal.reject`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/AppealId'
       requestBody:
@@ -1438,6 +1491,173 @@ paths:
                   message: Alasan penolakan banding wajib diisi.
                   fields:
                     alasan: Alasan penolakan banding wajib diisi.
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  # =========================================================================
+  # [SPRINT 2] LAPORAN PEMBELI (M3-US4)
+  # =========================================================================
+
+  /partners/{id}/reports:
+    post:
+      tags: ["[SPRINT 2] Laporan Pembeli (M3-US4)"]
+      summary: Pembeli melaporkan toko (publik)
+      description: |
+        Dipanggil halaman lapor `/m3/lapor/{id}` (selama portal belum aktif: `https://araya-business-hub-m3.vercel.app/lapor/{id}/`). Halaman dibuka dari ikon bendera di tiap toko M5; `{id}` adalah `id` toko dari K-06.
+        Hanya untuk partner `terverifikasi`; selain itu 404. Satu perangkat hanya bisa melaporkan toko yang sama sekali sehari (409). Ada batas jumlah laporan per IP (429). IP tidak disimpan, hanya penanda yang di-hash.
+        Tanpa login. Dikerjakan di T23.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kategori]
+              properties:
+                kategori:
+                  $ref: '#/components/schemas/ReportCategory'
+                keterangan:
+                  type: [string, "null"]
+                  maxLength: 500
+                  description: Wajib kalau `kategori` = `lainnya`. Diabaikan untuk kategori lain.
+                  example: null
+      responses:
+        '201':
+          description: Laporan tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessage'
+              example:
+                success: true
+                message: Terima kasih, laporan Anda sudah kami terima.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Perangkat ini sudah melaporkan toko yang sama hari ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: REPORT_DUPLICATE
+                  message: Anda sudah melaporkan toko ini hari ini.
+        '422':
+          description: Kategori kosong atau tidak dikenal, atau keterangan kosong untuk `lainnya`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Pilih kategori laporan.
+                  fields:
+                    kategori: Pilih kategori laporan.
+        '429':
+          description: Terlalu banyak laporan dari jaringan yang sama
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: TOO_MANY_REQUESTS
+                  message: Terlalu banyak laporan. Coba lagi nanti.
+
+  /admin/reports:
+    get:
+      tags: ["[SPRINT 2] Laporan Pembeli (M3-US4)"]
+      summary: Daftar laporan pembeli untuk admin (M3-US4 AC-3)
+      description: |
+        Dipakai Kelola Partner untuk rekap laporan per kategori. Jumlah laporan baru per partner juga ada di field `laporan_baru` pada `GET /admin/partners`.
+        Permission `partner.report.view`. Dikerjakan di T23.
+      parameters:
+        - name: partner_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [baru, ditindaklanjuti, diabaikan]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar laporan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Report'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          description: Parameter query tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/M1Unavailable'
+
+  /admin/partners/{id}/reports/reject:
+    post:
+      tags: ["[SPRINT 2] Laporan Pembeli (M3-US4)"]
+      summary: Abaikan laporan baru untuk satu partner
+      description: |
+        Semua laporan berstatus `baru` untuk partner ini menjadi `diabaikan`. Status partner tidak berubah. Dipakai tombol Abaikan Laporan di Kelola Partner.
+        Permission `partner.report.reject`. Dikerjakan di T23.
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Laporan diabaikan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: 3 laporan diabaikan.
+                  data:
+                    type: object
+                    properties:
+                      jumlah_diabaikan:
+                        type: integer
+                        example: 3
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/M1Unavailable'
 
