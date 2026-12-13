@@ -218,3 +218,51 @@ class PartnerEventOutbox(models.Model):
 
     def __str__(self):
         return f"{self.event_type} -> {self.target} ({self.status})"
+
+
+class PartnerReport(models.Model):
+    """Laporan pembeli dari ikon bendera di toko M5 (M3-US4, T23).
+
+    Tidak menyimpan IP atau identitas pelapor. `device_hash` dan `ip_hash` adalah
+    HMAC dengan SECRET_KEY, hanya untuk membatasi laporan ganda dan banjir laporan.
+    """
+
+    class Kategori(models.TextChoices):
+        PESANAN_TIDAK_DIKIRIM = 'pesanan_tidak_dikirim', 'Pesanan tidak dikirim'
+        PRODUK_TIDAK_SESUAI = 'produk_tidak_sesuai', 'Produk tidak sesuai deskripsi'
+        PRODUK_DILARANG = 'produk_dilarang', 'Produk dilarang'
+        PENIPUAN = 'penipuan', 'Penipuan'
+        TOKO_TIDAK_BISA_DIHUBUNGI = 'toko_tidak_bisa_dihubungi', 'Toko tidak bisa dihubungi'
+        INFORMASI_PALSU = 'informasi_palsu', 'Informasi toko palsu'
+        LAINNYA = 'lainnya', 'Lainnya'
+
+    class Status(models.TextChoices):
+        BARU = 'baru', 'Baru'
+        DITINDAKLANJUTI = 'ditindaklanjuti', 'Ditindaklanjuti'
+        DIABAIKAN = 'diabaikan', 'Diabaikan'
+
+    partner = models.ForeignKey(Partner, on_delete=models.CASCADE, related_name='reports')
+    kategori = models.CharField(max_length=40, choices=Kategori.choices)
+    keterangan = models.TextField(null=True, blank=True)  # hanya untuk kategori lainnya
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.BARU)
+    # Penangguhan yang menindaklanjuti laporan ini (diisi saat admin menangguhkan).
+    penangguhan_log = models.ForeignKey(
+        PartnerStatusLog, on_delete=models.SET_NULL, null=True, blank=True, related_name='reports'
+    )
+    admin_id = models.BigIntegerField(null=True, blank=True)  # admin yang menindaklanjuti/mengabaikan
+    device_hash = models.CharField(max_length=64)
+    ip_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'partner_reports'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['partner', 'status'], name='reports_partner_status_idx'),
+            models.Index(fields=['partner', 'device_hash', 'created_at'], name='reports_device_day_idx'),
+            models.Index(fields=['ip_hash', 'created_at'], name='reports_ip_time_idx'),
+        ]
+
+    def __str__(self):
+        return f"Laporan #{self.pk} - {self.partner.nama_usaha} ({self.kategori})"
