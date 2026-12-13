@@ -146,9 +146,15 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         return validate_nik(value)
 
     def validate_nik(self, value):
-        if value:
-            return validate_nik(value)
-        return value
+        if not value:
+            return value
+        cleaned = validate_nik(value)
+        duplicate_qs = Partner.objects.filter(nik=cleaned)
+        if self.instance:
+            duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
+        if duplicate_qs.exists():
+            raise serializers.ValidationError('NIK sudah terdaftar.')
+        return cleaned
 
     def validate_foto_ktp(self, value):
         if value:
