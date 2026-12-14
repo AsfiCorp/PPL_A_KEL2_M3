@@ -1,54 +1,96 @@
-# Araya Business Hub - Modul 3: Manajemen Partner
+# Araya Business Hub – Modul 3: Manajemen Partner
 
-Repositori Modul 3 (Manajemen Partner) Araya Business Hub. Modul ini menjadi sumber data partner: pendaftaran mandiri pelaku usaha, verifikasi identitas, pembuatan akun login partner di Modul 1, penangguhan dan banding, laporan pembeli, serta data partner terverifikasi untuk modul lain.
+Araya Business Hub adalah platform yang menghubungkan unit usaha Araya, pelaku usaha (partner), dan pembeli dalam satu website. Platform ini dikerjakan bersama oleh lima kelompok, satu modul per kelompok.
 
-* **Production**: [araya-business-hub-m3.vercel.app](https://araya-business-hub-m3.vercel.app)
-* **Dokumentasi API (Scalar)**: [araya-m3-api-docs.vercel.app](https://araya-m3-api-docs.vercel.app)
-* **Kelompok**: A3 · Sprint 2: 7 Desember 2026 – 9 Januari 2027
+Repositori ini berisi **Modul 3 – Manajemen Partner** (Kelompok A3). Modul ini mengurus perjalanan partner dari awal sampai akhir:
+
+1. Pelaku usaha mendaftar sendiri.
+2. Admin memeriksa identitasnya lalu menyetujui atau menolak.
+3. Partner yang disetujui mendapat akun login dan tokonya tampil di katalog.
+4. Kalau ada masalah, admin bisa menangguhkan partner. Partner bisa mengajukan banding.
+
+| | Tautan |
+| :--- | :--- |
+| Website Modul 3 | [araya-business-hub-m3.vercel.app](https://araya-business-hub-m3.vercel.app) |
+| Form pendaftaran partner | [/pendaftaran-partner/](https://araya-business-hub-m3.vercel.app/pendaftaran-partner/) |
+| Dokumentasi API | [araya-m3-api-docs.vercel.app](https://araya-m3-api-docs.vercel.app) |
 
 ---
 
-## 1. Status Pengerjaan
+## Daftar Isi
 
-| Bagian | Task | Status |
+1. [Posisi Modul 3 di Araya Business Hub](#1-posisi-modul-3-di-araya-business-hub)
+2. [Pengguna dan Fitur](#2-pengguna-dan-fitur)
+3. [Progres per Sprint](#3-progres-per-sprint)
+4. [User Story dan Acceptance Criteria](#4-user-story-dan-acceptance-criteria)
+5. [Alur Partner](#5-alur-partner)
+6. [Arsitektur dan Integrasi Antarmodul](#6-arsitektur-dan-integrasi-antarmodul)
+7. [Teknologi](#7-teknologi)
+8. [Struktur Repositori](#8-struktur-repositori)
+9. [Menjalankan Proyek](#9-menjalankan-proyek)
+10. [Cara Kerja Tim](#10-cara-kerja-tim)
+11. [Dokumentasi Lain](#11-dokumentasi-lain)
+
+---
+
+## 1. Posisi Modul 3 di Araya Business Hub
+
+| Modul | Nama | Hubungan dengan Modul 3 |
 | :--- | :--- | :--- |
-| Pendaftaran partner (M3-US1) dan cek status lewat API email usaha (M3-US3) | Sprint 1, T37 | Jalan di production |
-| Pengamanan katalog publik K-06 (hanya field publik, hanya partner terverifikasi) | T37 | Jalan di production |
-| Login lewat Modul 1 dan hak akses admin M3 | T21 | Jalan di production |
-| Verifikasi pendaftaran: daftar, setujui, tolak, akun login partner di Modul 1 | T22 | Jalan di production |
-| Penangguhan, banding, laporan pembeli, aktifkan kembali, email | T23 | Jalan di production |
-| Respons gagal seragam (JSON) untuk semua endpoint | - | Jalan di production |
-| Event ke Modul 5, status partner untuk `guard.js` di Modul 4, ringkasan K-03 untuk Modul 2 | T24 | Belum dikerjakan |
-| Halaman admin (verifikasi, kelola partner) dan halaman lapor dan banding | Frontend Sprint 2 | Belum dibuat |
-
-Yang masih menunggu modul lain:
-* **Role admin M3 dari Modul 1.** Selama belum ada, env `M3_ADMIN_ROLE` kosong dan belum ada pengguna yang dianggap admin M3.
-* **Nilai `X-Service-Key` dari Modul 1** untuk membuat akun partner (env `M3_SERVICE_KEY`).
-* **Kesepakatan dengan Modul 5** tentang penerimaan event (T24).
+| Modul 1 | User & Autentikasi | Tempat semua pengguna login. Modul 3 membuat akun login partner di sini saat pendaftaran disetujui. |
+| Modul 2 | Master Unit Usaha & Dashboard Eksekutif | Menampilkan jumlah partner per status di dashboard pimpinan. |
+| **Modul 3** | **Manajemen Partner** | **Sumber data partner: pendaftaran, verifikasi, penangguhan, banding.** |
+| Modul 4 | Penjualan, Produk & Jasa | Tempat partner berjualan. Partner yang ditangguhkan tidak bisa memakai halaman ini. |
+| Modul 5 | Katalog Publik & Etalase Web | Menampilkan toko partner yang sudah terverifikasi kepada pembeli. |
 
 ---
 
-## 2. Roadmap & Ruang Lingkup per Sprint
+## 2. Pengguna dan Fitur
 
-### [SPRINT 1] Pendaftaran & Status Pendaftaran
-* **M3-US1 (Pendaftaran Partner)**: Calon partner mendaftar sendiri. Isinya data usaha, foto KTP dan swafoto memegang KTP, NIK 16 digit, serta email dan password akun. Status awal `pending`. Nomor partner adalah `id` (angka); kode `PRT-...` sudah dihapus.
-* **M3-US3 (Status Pendaftaran)**: Partner mengecek status pendaftaran (`pending`, `terverifikasi`, atau `ditolak` beserta alasannya) memakai email usaha.
-* **Katalog partner untuk Modul 5 (Kontrak K-06)**: Daftar dan detail partner `terverifikasi`, hanya field publik.
+| Pengguna | Yang bisa dilakukan di Modul 3 |
+| :--- | :--- |
+| **Calon partner** | Mendaftar lewat form 4 langkah (Informasi Usaha → Penanggung Jawab → Akun → Tinjau), mengunggah foto KTP dan swafoto memegang KTP, lalu mengecek status pendaftaran. |
+| **Admin M3** | Memeriksa pendaftaran beserta berkasnya, menyetujui atau menolak dengan alasan, menangguhkan partner, meninjau laporan pembeli dan banding, lalu mengaktifkan kembali partner. |
+| **Partner** | Login lewat Modul 1. Kalau ditangguhkan, partner menerima email berisi alasan dan link untuk mengajukan banding. |
+| **Pembeli** | Melaporkan toko bermasalah lewat ikon bendera di katalog Modul 5, tanpa perlu login. |
 
-### [SPRINT 2] Verifikasi, Akun Login, Penangguhan & Banding
-* **M3-US2 (Verifikasi Pendaftaran)**: Admin M3 menyetujui atau menolak pendaftaran. Alasan penolakan wajib. Saat disetujui, M3 membuat akun login partner di Modul 1.
-* **M3-US4 (Penangguhan, Laporan Pembeli, Banding & Pengaktifan Kembali)**: Admin menangguhkan partner dengan alasan wajib. Bahan pertimbangannya bisa datang dari laporan pembeli lewat ikon bendera di katalog Modul 5. Partner mengajukan banding, lalu admin mengaktifkan kembali atau menolak banding.
-* **Integrasi Modul 1 (User & Auth)**:
-  * Admin dan partner login di Modul 1. Modul 3 mengecek token lewat `GET /api/m1/v1/me` dan mengenali admin dari role admin M3.
-  * Saat partner disetujui, Modul 3 membuat akun partner lewat `POST /api/m1/v1/users` dengan header `X-Service-Key` milik M3 (API Contract Integrasi M3 ke M1).
-  * Permission mengikuti **Kontrak Standar Penulisan Slug Hak Akses (RBAC) Modul 1 v1.1**: format `partner.entitas.aksi`, misalnya `partner.registration.approve` dan `partner.vendor.suspend`.
-* **Modul 4 (Penjualan & Produk)**: Modul 4 hanya memasang script `guard.js` milik Modul 3. Partner yang ditangguhkan melihat layar penangguhan di halaman Modul 4.
-* **Modul 5 (Katalog)**: Menerima event status partner, dan memasang ikon bendera di setiap toko berupa link ke halaman lapor Modul 3.
-* **Modul 2 (Dashboard Eksekutif)**: Jumlah partner per status (K-03) untuk dashboard pimpinan.
+Aturan penting yang dijaga sistem:
+* Data pribadi (NIK, tanggal lahir, foto KTP) tidak pernah dikirim ke modul lain atau ke publik. Berkas KTP disimpan di penyimpanan privat dan hanya bisa dibuka admin lewat link sementara.
+* Alasan wajib diisi setiap kali admin menolak, menangguhkan, atau menolak banding.
+* Setiap perubahan status dicatat beserta admin yang melakukannya.
 
 ---
 
-## 3. Tabel User Story & Acceptance Criteria Resmi
+## 3. Progres per Sprint
+
+### Sprint 1 – Pendaftaran dan Status (selesai)
+
+| Fitur | Status |
+| :--- | :--- |
+| Halaman utama dan form pendaftaran 4 langkah dengan unggah berkas | ✅ Jalan |
+| Validasi data (email dan NIK tidak boleh ganda, aturan password Modul 1) | ✅ Jalan |
+| Halaman status setelah mendaftar | ✅ Jalan |
+| Katalog partner terverifikasi untuk Modul 5 (Kontrak K-06) | ✅ Jalan |
+
+### Sprint 2 – Verifikasi, Akun Login, Penangguhan dan Banding (7 Desember 2026 – 9 Januari 2027, berjalan)
+
+| Fitur | Status |
+| :--- | :--- |
+| Login lewat Modul 1 dan hak akses admin M3 | ✅ Backend jalan |
+| Verifikasi pendaftaran dan pembuatan akun partner di Modul 1 | ✅ Backend jalan |
+| Cek status pendaftaran memakai email usaha | ✅ Backend jalan |
+| Penangguhan, laporan pembeli, banding, aktifkan kembali, dan email pemberitahuan | ✅ Backend jalan |
+| Halaman admin: verifikasi dan kelola partner | ⏳ Belum dibuat |
+| Halaman lapor toko dan halaman banding | ⏳ Belum dibuat |
+| Kabar status partner ke Modul 5, layar penangguhan di Modul 4, ringkasan untuk dashboard Modul 2 | ⏳ Menunggu kesepakatan dengan modul terkait |
+
+Yang masih ditunggu dari modul lain:
+* **Modul 1:** role admin M3, supaya admin bisa login ke halaman admin Modul 3, dan kunci layanan untuk membuat akun partner.
+* **Modul 5:** keputusan cara menerima kabar perubahan status partner.
+
+---
+
+## 4. User Story dan Acceptance Criteria
 
 | Sprint | Kode US | User Story | Acceptance Criteria (Lengkap) |
 | :--- | :--- | :--- | :--- |
@@ -61,307 +103,144 @@ AC-1–2 di setiap story berasal dari studi kasus. AC M3-US1 dan M3-US3 mengikut
 
 ---
 
-## 4. Arsitektur Komunikasi Antarmodul
+## 5. Alur Partner
 
-Garis putus-putus belum dikerjakan (T24).
+```mermaid
+flowchart TD
+    A([Calon partner mengisi form pendaftaran]) --> B[Status: pending]
+    B --> C{Admin M3 memeriksa<br/>data dan berkas KTP}
+    C -->|Ditolak, dengan alasan| D[Status: ditolak<br/>alasan tampil saat cek status]
+    C -->|Disetujui| E[Status: terverifikasi<br/>akun login dibuat di Modul 1]
+    E --> F[Toko tampil di katalog Modul 5<br/>partner berjualan di Modul 4]
+    F --> G[Pembeli melaporkan toko<br/>lewat ikon bendera]
+    G --> H{Admin M3 menilai laporan}
+    H -->|Diabaikan| F
+    H -->|Ditangguhkan, dengan alasan| I[Status: ditangguhkan<br/>partner menerima email + link banding]
+    I --> J[Partner mengajukan banding]
+    J --> K{Admin M3 menilai banding}
+    K -->|Ditolak, dengan alasan| I
+    K -->|Diterima| E
+```
+
+Admin juga bisa menangguhkan partner tanpa laporan pembeli. Partner yang ditangguhkan tetap bisa login, tetapi tokonya tidak lagi muncul di data katalog. Penutupan halaman jualan di Modul 4 menyusul setelah integrasinya selesai.
+
+| Status | Artinya | Toko di katalog |
+| :--- | :--- | :--- |
+| `pending` | Menunggu pemeriksaan admin | Tidak tampil |
+| `terverifikasi` | Disetujui, akun login sudah dibuat | Tampil |
+| `ditolak` | Tidak disetujui, alasan bisa dilihat pendaftar | Tidak tampil |
+| `ditangguhkan` | Dibekukan sementara, bisa mengajukan banding | Tidak tampil |
+
+---
+
+## 6. Arsitektur dan Integrasi Antarmodul
 
 ```mermaid
 flowchart LR
-    Calon["Calon partner<br/>(tanpa login)"]
-    Pembeli["Pembeli di katalog M5<br/>(tanpa login)"]
-    Admin["Admin M3<br/>(login di M1)"]
-    Partner["Partner<br/>(login di M1)"]
+    Calon["Calon partner"]
+    Pembeli["Pembeli"]
+    Admin["Admin M3"]
+    Partner["Partner"]
 
-    subgraph M3["Modul 3 · Manajemen Partner (Django di Vercel)"]
-        API["API /api/m3/v1"]
-        DB[("Supabase Postgres<br/>partners, status log, banding,<br/>laporan, antrean event")]
-        Files[("Supabase Storage<br/>berkas KTP dan swafoto (privat)")]
-        Mail["Email SMTP"]
+    subgraph M3["Modul 3 · Manajemen Partner"]
+        Web["Website + API<br/>(Django di Vercel)"]
+        DB[("Database dan<br/>penyimpanan berkas<br/>(Supabase)")]
+        Mail["Email pemberitahuan"]
     end
 
-    M1["Modul 1<br/>User & Auth"]
-    M2["Modul 2<br/>Dashboard"]
+    M1["Modul 1<br/>User & Autentikasi"]
+    M2["Modul 2<br/>Dashboard Eksekutif"]
     M4["Modul 4<br/>Penjualan"]
-    M5["Modul 5<br/>Katalog"]
+    M5["Modul 5<br/>Katalog Publik"]
 
-    Calon -->|"daftar, cek status"| API
-    Pembeli -->|"lapor toko (ikon bendera)"| API
-    Admin -->|"verifikasi, tangguhkan, kelola banding<br/>(Bearer token M1)"| API
-    Partner -->|"ajukan banding<br/>(link email atau login)"| API
-    Partner -->|"buka halaman partner"| M4
+    Calon -->|daftar, cek status| Web
+    Pembeli -->|lapor toko| Web
+    Admin -->|verifikasi, tangguhkan,<br/>kelola banding| Web
+    Partner -->|ajukan banding| Web
 
-    API -->|"GET /me: cek token"| M1
-    API -->|"POST /users + X-Service-Key:<br/>akun partner saat disetujui"| M1
-    M5 -->|"K-06: katalog partner terverifikasi"| API
+    Web -->|cek login,<br/>buat akun partner| M1
+    M5 -->|ambil daftar partner<br/>terverifikasi| Web
+    Web -.->|kabar perubahan status| M5
+    M2 -.->|jumlah partner per status| Web
+    M4 -.->|cek status partner| Web
 
-    API -.->|"event partner.approved,<br/>suspended, activated"| M5
-    M2 -.->|"K-03: dashboard-summary"| API
-    M4 -.->|"guard.js: GET /partners/me/status"| API
-
-    API --- DB
-    API --- Files
-    API -->|"penangguhan, banding,<br/>aktif kembali"| Mail
+    Web --- DB
+    Web --> Mail
 ```
 
-### Rincian Keterkaitan Antarmodul
+Garis putus-putus belum dikerjakan.
 
-#### 1. Modul 1 (User & Autentikasi)
-* **Pendaftar belum punya akun.** Selama `pending`, email dan password pendaftar disimpan di M3. Password disimpan terenkripsi (Fernet, kunci `M3_PASSWORD_KEY`), bukan hash, karena M1 meminta password asli saat membuat akun.
-* **Akun dibuat saat disetujui.** Server M3 memanggil `POST /api/m1/v1/users` dengan header `X-Service-Key` (env `M3_SERVICE_KEY`). Isinya `partner_id` (`id` partner M3), `name`, `email`, `password`, `role: "partner"`, dan `unit_usaha_id`, tanpa `division`. Kunci M3 hanya bisa membuat akun role partner.
-  * 201: `id` akun M1 disimpan ke `m1_user_id`, password terenkripsi dihapus.
-  * 409 `EMAIL_DUPLICATE`: akun kemungkinan sudah dibuat sebelumnya; M3 mencoba menautkannya.
-  * 401, 400/422, timeout, atau 500: status tetap `terverifikasi`, partner ditandai "menunggu akun M1", dan admin bisa menekan Coba Lagi.
-* **Login.** M3 tidak punya halaman login. Token dari M1 dikirim lewat `Authorization: Bearer <token>`. M3 mengecek token ke `GET /api/m1/v1/me` (hasil disimpan 5 menit) dan mengenali admin dari `role` yang sama dengan env `M3_ADMIN_ROLE`.
-* **Permission (Kontrak Slug RBAC Modul 1 v1.1)**: `partner.vendor.view`, `partner.registration.approve`, `partner.registration.reject`, `partner.vendor.suspend`, `partner.vendor.activate`, `partner.appeal.view`, `partner.appeal.reject`, `partner.appeal.submit`, `partner.report.view`, `partner.report.reject`.
-* **Penangguhan tidak mengubah akun M1.** Partner yang ditangguhkan tetap bisa login.
+* **Login.** Modul 3 tidak punya halaman login sendiri. Admin dan partner login di Modul 1, lalu Modul 3 mengecek login tersebut ke Modul 1.
+* **Akun partner.** Saat admin menyetujui pendaftaran, Modul 3 meminta Modul 1 membuat akun login partner. Kalau Modul 1 sedang gangguan, partner tetap disetujui dan admin bisa mencoba lagi nanti.
+* **Katalog.** Modul 5 hanya menerima data publik partner yang terverifikasi.
+* **Laporan pembeli.** Modul 5 memasang ikon bendera di setiap toko yang mengarah ke halaman lapor Modul 3.
+* **Penangguhan di Modul 4.** Modul 4 cukup memasang satu script dari Modul 3. Script itu menutup halaman jualan partner yang ditangguhkan.
 
-#### 2. Modul 2 (Dashboard Eksekutif)
-* **K-03 (T24, belum dikerjakan)**: Modul 2 memanggil `GET /api/m3/v1/dashboard-summary?from&to&unit_usaha_id` untuk jumlah partner per status. Isinya hanya angka.
-* Pilihan unit usaha dari Modul 2 belum dipasang di form pendaftaran. Kategori usaha saat ini `Produk` atau `Jasa`.
-
-#### 3. Modul 4 (Penjualan, Produk & Jasa)
-* **Layar penangguhan dari `guard.js` (T24, belum dikerjakan)**: Modul 4 hanya memasang satu baris `<script src="/m3/static/partners/guard.js" defer></script>` di layout halaman partner. Script itu memanggil `GET /api/m3/v1/partners/me/status` dengan token login partner. Kalau partner `ditangguhkan`, halaman Modul 4 ditutup layar penangguhan berisi alasan dan tombol Ajukan Banding.
-
-#### 4. Modul 5 (Katalog Publik)
-* **K-06**: Modul 5 mengambil `GET /api/m3/v1/partners` (filter `q`, `unit_usaha_id`, `category`, `page`, `per_page`) dan `GET /api/m3/v1/partners/{id}`. Hanya partner `terverifikasi` dan hanya field publik berbahasa Inggris. NIK, tanggal lahir, dan berkas KTP tidak pernah dikirim.
-* **Ikon bendera**: Di setiap toko, Modul 5 memasang link ke halaman lapor Modul 3 (`/m3/lapor/{id}`, `id` dari K-06).
-* **Event (T24, belum dikerjakan)**: `partner.approved`, `partner.suspended`, dan `partner.activated` dikirim ke `POST /api/m5/v1/events` dengan header `X-Service-Key` untuk menampilkan atau menyembunyikan toko.
+Rincian endpoint, format data, dan kode error ada di [dokumentasi API](https://araya-m3-api-docs.vercel.app).
 
 ---
 
-## 5. Diagram Alur
+## 7. Teknologi
 
-### 5.1 Pendaftaran dan cek status (Sprint 1)
-
-```mermaid
-sequenceDiagram
-    actor C as Calon partner
-    participant M3 as Modul 3
-    participant S as Supabase Storage
-    participant M5 as Modul 5
-
-    C->>M3: POST /partners (data usaha, KTP, swafoto, email, password)
-    M3->>M3: validasi (email dan NIK belum terdaftar, password sesuai aturan M1)
-    M3->>S: simpan berkas di bucket privat
-    M3-->>C: 201, status pending
-    C->>M3: GET /registrations?email=email usaha
-    M3-->>C: 200 status, tanggal, alasan penolakan (kalau ada)
-    M5->>M3: GET /partners (K-06)
-    M3-->>M5: hanya partner terverifikasi, field publik
-```
-
-### 5.2 Verifikasi dan akun login partner (T21, T22)
-
-```mermaid
-sequenceDiagram
-    actor A as Admin M3
-    participant M1 as Modul 1
-    participant M3 as Modul 3
-
-    A->>M1: login
-    M1-->>A: token
-    A->>M3: GET /admin/partners (Bearer token)
-    M3->>M1: GET /me (disimpan 5 menit)
-    M1-->>M3: user_id, role
-    M3-->>A: daftar partner + link berkas sementara
-    A->>M3: POST /admin/partners/{id}/approve
-    M3->>M3: pending → terverifikasi, catat admin di log
-    M3->>M1: POST /users + X-Service-Key (role partner, partner_id)
-    alt 201 akun dibuat
-        M1-->>M3: id akun
-        M3->>M3: simpan m1_user_id, hapus password terenkripsi
-    else 409 EMAIL_DUPLICATE
-        M3->>M1: cari akun lewat partner_id lalu tautkan
-    else gagal (401, 422, timeout, 500)
-        M3->>M3: tandai "menunggu akun M1"
-        Note over A,M3: admin menekan Coba Lagi (POST .../m1-account)
-    end
-    M3-->>A: 200 + hasil pembuatan akun
-```
-
-### 5.3 Laporan pembeli, penangguhan, banding, dan aktifkan kembali (T23)
-
-```mermaid
-sequenceDiagram
-    actor B as Pembeli
-    actor A as Admin M3
-    actor P as Partner
-    participant M3 as Modul 3
-    participant E as Email
-
-    B->>M3: POST /partners/{id}/reports (kategori)
-    M3-->>B: 201 (sekali sehari per perangkat per toko)
-    A->>M3: GET /admin/partners (laporan_baru, banding_menunggu)
-    A->>M3: POST /admin/partners/{id}/suspend (alasan wajib)
-    M3->>M3: terverifikasi → ditangguhkan, laporan baru → ditindaklanjuti
-    M3->>E: email penangguhan + link banding bertoken
-    P->>M3: GET /appeals/form?token=... (atau Bearer login partner)
-    P->>M3: POST /appeals (isi banding)
-    M3->>E: kabar "banding baru" ke admin
-    alt banding diterima
-        A->>M3: POST /admin/partners/{id}/activate
-        M3->>M3: banding diterima, ditangguhkan → terverifikasi
-        M3->>E: email aktif kembali
-    else banding ditolak
-        A->>M3: POST /admin/appeals/{id}/reject (alasan wajib)
-        M3->>E: email alasan penolakan, partner boleh banding lagi
-    end
-```
+| Bagian | Teknologi |
+| :--- | :--- |
+| Backend dan API | Python 3.12, Django 6.1, Django REST Framework |
+| Frontend | Template Django, CSS dan JavaScript tanpa framework |
+| Database dan berkas | Supabase (PostgreSQL dan Storage privat) |
+| Hosting | Vercel |
+| Email | SMTP (Gmail) |
+| Dokumentasi API | OpenAPI + Scalar |
+| Pengujian | Django test runner, GitHub Actions |
+| Manajemen proyek | Scrum, Linear, Sprint Backlog di Google Sheets |
 
 ---
 
-## 6. Siklus Status Partner
+## 8. Struktur Repositori
 
-```mermaid
-stateDiagram-v2
-    [*] --> pending: daftar
-    pending --> terverifikasi: approve (akun M1 dibuat)
-    pending --> ditolak: reject (alasan wajib)
-    terverifikasi --> ditangguhkan: suspend (alasan wajib)
-    ditangguhkan --> terverifikasi: activate (wajib ada banding menunggu)
-```
-
-| Status | Akun Modul 1 | Katalog Modul 5 | Halaman Modul 4 | Catatan |
-| :--- | :--- | :--- | :--- | :--- |
-| **`pending`** | Belum dibuat | Tidak tampil | - | Menunggu verifikasi admin. |
-| **`terverifikasi`** | Dibuat saat disetujui (atau "menunggu akun M1") | Tampil | Normal | Password terenkripsi dihapus setelah akun dibuat. |
-| **`ditolak`** | Tidak dibuat | Tidak tampil | - | Alasan penolakan tampil di cek status. Password dihapus. |
-| **`ditangguhkan`** | Tetap aktif, masih bisa login | Disembunyikan (event T24) | Ditutup layar penangguhan (`guard.js`, T24) | Hanya bisa diaktifkan kembali kalau ada banding yang menunggu. |
+| Folder / File | Isi |
+| :--- | :--- |
+| `config/` | Pengaturan Django dan rute utama |
+| `partners/` | Seluruh fitur Modul 3: model data, API, halaman, email, dan test |
+| `partners/templates/`, `partners/static/` | Tampilan halaman (HTML, CSS, JavaScript) |
+| `api/`, `vercel.json` | Konfigurasi deploy di Vercel |
+| `supabase/` | Skrip SQL perubahan database production |
+| `scalar-docs/` | Website dokumentasi API |
+| `docs/` | Laporan QA dan panduan Supabase Sprint 1 |
+| `flow/` | Panduan alur dan roadmap Modul 3, skrip uji koneksi antarmodul |
+| `.github/workflows/` | Test otomatis di GitHub Actions |
+| `setup.sh`, `run_test.sh` | Skrip persiapan dan menjalankan test |
 
 ---
 
-## 7. Ringkasan Endpoint API
+## 9. Menjalankan Proyek
 
-Prefix: `/api/m3/v1`. Semua path diterima dengan atau tanpa garis miring akhir. Rincian lengkap ada di [Scalar](https://araya-m3-api-docs.vercel.app).
-
-| Method | Endpoint | Akses | Keterangan | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/partners` | Publik | Pendaftaran partner (M3-US1). 409 `EMAIL_DUPLICATE` / `NIK_DUPLICATE`, 422 isian tidak valid. | Jalan |
-| `GET` | `/partners` | Publik (M5) | Katalog K-06: hanya `terverifikasi`, field publik, paginasi. | Jalan |
-| `GET` | `/partners/{id}` | Publik (M5) | Detail K-06. Partner yang tidak `terverifikasi` dijawab 404. | Jalan |
-| `GET` | `/registrations?email=` | Publik | Cek status pendaftaran pakai email usaha (M3-US3). | Jalan |
-| `GET` | `/admin/partners` | Admin M3 | Daftar partner dengan filter `status`, `q`, `unit_usaha_id`, paginasi, `banding_menunggu`, `laporan_baru`. | Jalan |
-| `POST` | `/admin/partners/{id}/approve` | Admin M3 | `pending` → `terverifikasi`, lalu buat akun di M1. | Jalan |
-| `POST` | `/admin/partners/{id}/reject` | Admin M3 | `pending` → `ditolak`, alasan wajib. | Jalan |
-| `POST` | `/admin/partners/{id}/m1-account` | Admin M3 | Coba Lagi membuat akun M1. | Jalan |
-| `POST` | `/admin/partners/{id}/suspend` | Admin M3 | `terverifikasi` → `ditangguhkan`, alasan wajib, email + link banding. | Jalan |
-| `POST` | `/admin/partners/{id}/activate` | Admin M3 | `ditangguhkan` → `terverifikasi`, hanya kalau ada banding menunggu. | Jalan |
-| `POST` | `/admin/partners/{id}/emails` | Admin M3 | Kirim ulang email penangguhan. | Jalan |
-| `GET` | `/appeals/form` | Partner (link email atau login) | Data halaman banding. | Jalan |
-| `POST` | `/appeals` | Partner (link email atau login) | Ajukan banding. 409 `APPEAL_PENDING` kalau masih ada yang menunggu. | Jalan |
-| `GET` | `/admin/appeals` | Admin M3 | Daftar banding. | Jalan |
-| `POST` | `/admin/appeals/{id}/reject` | Admin M3 | Tolak banding, alasan wajib. | Jalan |
-| `POST` | `/partners/{id}/reports` | Publik | Laporan pembeli. 409 `REPORT_DUPLICATE`, 429 terlalu banyak laporan. | Jalan |
-| `GET` | `/admin/reports` | Admin M3 | Daftar laporan pembeli. | Jalan |
-| `POST` | `/admin/partners/{id}/reports/reject` | Admin M3 | Abaikan laporan baru satu partner. | Jalan |
-| `GET` | `/partners/me/status` | Partner | Status untuk `guard.js` di Modul 4. | T24 |
-| `GET` | `/dashboard-summary` | M2 (Bearer atau `X-Service-Key`) | K-03 jumlah partner per status. | T24 |
-
-### Format respons
-
-Berhasil: `{"success": true, "data": ..., "meta": ...}`. Gagal: `{"success": false, "error": {"code": "...", "message": "...", "fields": {...}}}`. `error.message` berbahasa Indonesia dan bisa langsung ditampilkan ke pengguna; `error.fields` hanya ada di 422.
-
-| HTTP | `error.code` | Kapan |
-| :--- | :--- | :--- |
-| 400 | `BAD_REQUEST` | Body bukan JSON yang valid, atau filter tidak valid |
-| 401 | `UNAUTHENTICATED` | Token tidak ada atau tidak valid, atau link banding tidak berlaku |
-| 403 | `FORBIDDEN` | Login sah tetapi bukan admin M3 (atau bukan partner) |
-| 404 | `NOT_FOUND` | Data tidak ada, atau alamat API salah |
-| 405 | `METHOD_NOT_ALLOWED` | Metode HTTP salah |
-| 409 | `EMAIL_DUPLICATE`, `NIK_DUPLICATE`, `INVALID_STATUS_TRANSITION`, `APPEAL_PENDING`, `REPORT_DUPLICATE` | Data bentrok atau status tidak sesuai |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` bukan JSON atau form |
-| 422 | `VALIDATION_ERROR`, `EMAIL_INVALID` | Isian wajib kosong atau formatnya salah |
-| 429 | `TOO_MANY_REQUESTS` | Terlalu banyak laporan dari satu jaringan |
-| 500 | `INTERNAL_ERROR` | Error tak terduga (tanpa detail teknis) |
-| 502 | `M1_ACCOUNT_FAILED`, `EMAIL_FAILED` | Modul 1 atau server email gagal |
-| 503 | `M1_UNAVAILABLE` | Modul 1 tidak bisa dihubungi saat mengecek token |
-
----
-
-## 8. Rute Halaman Web
-
-| Rute | Pengguna | Keterangan | Status |
-| :--- | :--- | :--- | :--- |
-| `/` | Umum | Halaman utama | Jalan |
-| `/pendaftaran-partner/` | Calon partner | Form pendaftaran bertahap (stepper) dengan unggah KTP dan swafoto | Jalan |
-| `/pendaftaran-partner/status/` | Calon partner | Status pendaftaran dari sesi browser setelah mendaftar. Cek status pakai email usaha baru tersedia di API (`GET /registrations`) | Jalan |
-| `/toko-saya/` | Partner | Status pendaftaran milik pengguna yang sedang login (session Django) | Jalan |
-| `/m3/verifikasi` | Admin M3 | Verifikasi pendaftaran (M3-US2) | Belum dibuat |
-| `/m3/kelola-partner` | Admin M3 | Tangguhkan, banding, laporan pembeli, aktifkan kembali (M3-US4) | Belum dibuat |
-| `/m3/lapor/{id}` | Pembeli | Halaman lapor toko dari ikon bendera di Modul 5 | Belum dibuat |
-| `/m3/banding` | Partner ditangguhkan | Form banding dari link email atau layar penangguhan di Modul 4 | Belum dibuat |
-
-Awalan `/m3` dipakai saat M3 dibuka lewat portal satu website Modul 1 (env `M3_BASE_PATH=/m3`). Selama portal belum aktif, halaman dibuka langsung di domain M3 tanpa awalan.
-
----
-
-## 9. Menjalankan, Konfigurasi & Deployment
-
-### Lokal
 ```bash
 git clone -b test https://github.com/AsfiCorp/PPL_A_KEL2_M3.git
 cd PPL_A_KEL2_M3
-./setup.sh                                  # venv, dependensi, migrasi
-./run_test.sh                               # automated test
-./venv/bin/python manage.py runserver       # http://127.0.0.1:8000
+./setup.sh                                  # buat venv, pasang dependensi, siapkan database
+./run_test.sh                               # jalankan test otomatis
+./venv/bin/python manage.py runserver       # buka http://127.0.0.1:8000
 ```
-Tanpa `DATABASE_URL`, aplikasi memakai SQLite lokal. Env bisa ditaruh di file `.env` (tidak di-commit).
 
-### Environment variable
-
-Nilai rahasia hanya diisi di Vercel, tidak pernah di repo atau dokumen.
-
-| Env | Untuk |
-| :--- | :--- |
-| `DATABASE_URL`, `SECRET_KEY` | Database Supabase dan kunci Django |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SIGNED_URL_SECONDS` | Berkas KTP dan swafoto di bucket privat, link sementara untuk admin |
-| `M1_BASE_URL` | Alamat Modul 1 (bawaan `https://ppl-m1-be.vercel.app`) |
-| `M3_ADMIN_ROLE` | Kode role admin M3 di Modul 1. Kosong = belum ada admin |
-| `M3_SERVICE_KEY` | `X-Service-Key` dari Modul 1 untuk membuat akun partner |
-| `M3_PASSWORD_KEY` | Kunci Fernet untuk password pendaftar sampai akun M1 dibuat |
-| `M3_PARTNER_ROLE`, `M3_PARTNER_DIVISION` | Role akun partner di M1 (bawaan `partner`, tanpa division) |
-| `M3_BASE_PATH`, `CSRF_TRUSTED_ORIGINS` | Awalan `/m3` dan domain portal Modul 1 |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` | SMTP. Tanpa `EMAIL_HOST`, email hanya dicetak ke log |
-| `M3_ADMIN_EMAIL` | Penerima kabar "banding baru" |
-| `M3_REPORT_LIMIT_PER_HOUR` | Batas laporan pembeli per jaringan per jam (bawaan 10) |
-
-### Database production
-
-Skema Supabase production diubah lewat file SQL di folder `supabase/` yang dijalankan di SQL Editor, bukan lewat `manage.py migrate`:
-
-| File | Isi | Status |
-| :--- | :--- | :--- |
-| `sprint2_tahap1_tambah.sql` | Kolom akun M1, status baru, tabel banding dan antrean event | Sudah dijalankan |
-| `sprint2_tahap2_saat_deploy.sql` | Hapus kolom lama (kode PRT, hash password) | Sudah dijalankan |
-| `sprint2_tahap3_laporan_pembeli.sql` | Tabel laporan pembeli | Sudah dijalankan |
-
-### Deployment
-
-Production di Vercel (project `araya-m3`) dan dokumentasi Scalar (project `araya-m3-api-docs`) di-deploy dari branch `main` lewat Vercel CLI. Alur branch: `feature/T<n>-...` → PR ke `test` → PR ke `main`.
-
-* **Web**: [https://araya-business-hub-m3.vercel.app](https://araya-business-hub-m3.vercel.app) (alias [araya-m3.vercel.app](https://araya-m3.vercel.app))
-* **Form pendaftaran**: [/pendaftaran-partner/](https://araya-business-hub-m3.vercel.app/pendaftaran-partner/)
-* **Katalog K-06**: [/api/m3/v1/partners](https://araya-business-hub-m3.vercel.app/api/m3/v1/partners)
-* **Cek status (contoh)**: `https://araya-business-hub-m3.vercel.app/api/m3/v1/registrations?email=<email usaha>`
-* **Dokumentasi Scalar**: [https://araya-m3-api-docs.vercel.app](https://araya-m3-api-docs.vercel.app)
+* Tanpa pengaturan tambahan, aplikasi memakai database SQLite lokal dan email hanya dicetak ke terminal.
+* Pengaturan seperti database, Modul 1, dan email diisi lewat environment variable, di file `.env` saat lokal atau di Vercel saat production. Daftarnya ada di `config/settings.py`. Nilai rahasia tidak boleh masuk repositori.
+* Test otomatis (170 test) tidak pernah memanggil Modul 1 yang asli, jadi aman dijalankan kapan saja.
 
 ---
 
-## 10. Pengujian Otomatis
+## 10. Cara Kerja Tim
 
-```bash
-./run_test.sh
-# atau
-./venv/bin/python manage.py test partners
-```
+* **Scrum.** Pekerjaan dibagi per sprint dan per task (T1, T2, dan seterusnya). Backlog dikelola di Linear dan Sprint Backlog.
+* **Alur branch.** Setiap task dikerjakan di branch `feature/T<nomor>-<nama>`, lalu masuk ke `test` lewat pull request, lalu dari `test` ke `main`.
+* **Test otomatis.** GitHub Actions menjalankan semua test di setiap push dan pull request ke `main`, `test`, dan `feature/**`.
+* **Deploy.** Branch `main` di-deploy ke Vercel. Perubahan struktur database production dijalankan lewat skrip di folder `supabase/`.
+* **Kontrak antarmodul.** Perubahan yang menyangkut modul lain disepakati dulu dengan kelompok terkait sebelum dikerjakan.
 
-170 test, semuanya lulus. Modul 1 selalu di-mock, jadi test tidak pernah memanggil Modul 1 asli. Test yang sama dijalankan GitHub Actions di setiap PR.
+---
 
-| File | Isi |
-| :--- | :--- |
-| `partners/tests.py`, `partners/tests_qa.py` | Pendaftaran, stepper, cek status, katalog K-06, AC Sprint 1 |
-| `partners/tests_auth.py` | Login M1, hak akses admin, `X-Service-Key` |
-| `partners/tests_admin.py` | Verifikasi (T22), password terenkripsi, skema Sprint 2 |
-| `partners/tests_suspension.py` | Penangguhan, banding, laporan pembeli, aktifkan kembali, email (T23) |
-| `partners/tests_errors.py` | Respons gagal seragam (400, 404, 405, 415, 500, NIK ganda) |
-| `partners/tests_base_path.py` | Awalan `/m3` untuk portal Modul 1 |
+## 11. Dokumentasi Lain
+
+* [Dokumentasi API (Scalar)](https://araya-m3-api-docs.vercel.app): semua endpoint, contoh request dan response, kode error.
+* `flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf`: panduan alur dan roadmap Modul 3.
+* `docs/QA_REPORT_M3_US1.md`, `docs/QA_REPORT_M3_T7_1.md`: laporan pengujian Sprint 1.
+* `supabase/`: urutan skrip SQL Sprint 2 (tahap 1 sampai 3, semuanya sudah dijalankan di production).
