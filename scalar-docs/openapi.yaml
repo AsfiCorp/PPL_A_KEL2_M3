@@ -12,7 +12,7 @@ info:
 
     **Status implementasi.** Endpoint Sprint 2 adalah kontrak yang dikerjakan di Sprint 2 (7 Desember 2026 – 9 Januari 2027). Nomor task tercantum di tiap endpoint. Perubahan pada endpoint Sprint 1 (field publik K-06, kode PRT dihapus, cek status lewat email) dikerjakan di T37.
 
-    **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`, serta semua endpoint T23: `suspend`, `activate`, `emails`, banding (`/appeals/form`, `/appeals`, `/admin/appeals`), dan laporan pembeli (`/partners/{id}/reports`, `/admin/reports`, `/admin/partners/{id}/reports/reject`). Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
+    **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`, serta semua endpoint T23: `suspend`, `activate`, `emails`, banding (`/appeals/form`, `/appeals`, `/admin/appeals`), laporan pembeli (`/partners/{id}/reports`, `/admin/reports`, `/admin/partners/{id}/reports/reject`), serta `GET /partners/me/status` untuk `guard.js` M4 dan `GET /dashboard-summary` (K-03) untuk M2. Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
 
     **Alamat halaman M3.** Path halaman ditulis dengan awalan `/m3/...`, yaitu alamat lewat portal satu website M1 (rewrite `/m3`, sesuai Panduan Integrasi Modul dari M1). Selama portal belum di-deploy, halaman publik dibuka langsung di domain M3 tanpa awalan `/m3`, misalnya `https://araya-business-hub-m3.vercel.app/lapor/` dan `https://araya-business-hub-m3.vercel.app/banding/?token=...`. `guard.js` baru bisa bekerja setelah portal aktif, karena token login `auth_session` hanya ada di domain portal M1.
 
@@ -1379,7 +1379,7 @@ paths:
       summary: Status partner yang sedang login (M3-US4 AC-1, AC-2)
       description: |
         Dipanggil `guard.js` di halaman M4. Partner dikenali dari `partner_id` di `GET /api/m1/v1/me`.
-        Di `api_urls.py`, rute ini diletakkan di atas rute detail `/partners/{id}`. Respons tanpa NIK, berkas, atau data pribadi lain. Dikerjakan di T24.
+        `status_banding` hanya menghitung banding untuk penangguhan yang sedang berjalan. Respons tanpa NIK, berkas, atau data pribadi lain. Dikerjakan di T24.
       responses:
         '200':
           description: Status partner
@@ -1863,8 +1863,8 @@ paths:
       tags: ["[SPRINT 2] Ringkasan Dashboard (K-03)"]
       summary: Jumlah partner per status (K-03)
       description: |
-        Format mengikuti `GET /api/m4/v1/dashboard-summary` milik M4. Semua parameter opsional. `from` dan `to` menyaring `created_at`. Tanpa data, semua angka bernilai 0.
-        Bisa dipanggil dengan token M1 atau dengan `X-Service-Key` milik M2. Dikerjakan di T24.
+        Format mengikuti `GET /api/m4/v1/dashboard-summary` milik M4. Semua parameter opsional. `from` dan `to` menyaring tanggal `created_at` (WIB), keduanya inklusif. Tanpa data, semua angka bernilai 0.
+        Bisa dipanggil dengan token M1 (pengguna mana pun yang login) atau dengan `X-Service-Key` milik M2. Kunci M2 disimpan M3 di env `M2_SERVICE_KEY`; selama kosong, panggilan dengan `X-Service-Key` dijawab 401. Dikerjakan di T24.
       security:
         - bearerAuth: []
         - serviceKey: []
@@ -1915,6 +1915,19 @@ paths:
                         example: 1
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '422':
+          description: Tanggal bukan format `YYYY-MM-DD`, `from` setelah `to`, atau `unit_usaha_id` bukan angka
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Format tanggal harus YYYY-MM-DD.
+                  fields:
+                    from: Format tanggal harus YYYY-MM-DD.
         '500':
           $ref: '#/components/responses/InternalError'
 

@@ -215,6 +215,9 @@ M3_PARTNER_DIVISION = os.environ.get('M3_PARTNER_DIVISION', '')  # dikirim hanya
 # Kunci X-Service-Key dari pengelola M1 untuk POST /users role partner (T22).
 # Wajib diisi di Vercel, jangan di-commit. Kosong = memakai token admin yang login.
 M3_SERVICE_KEY = os.environ.get('M3_SERVICE_KEY', '')
+# Kunci X-Service-Key milik M2 untuk memanggil K-03 /dashboard-summary (T24).
+# Wajib diisi di Vercel, jangan di-commit. Kosong = panggilan dengan X-Service-Key ditolak.
+M2_SERVICE_KEY = os.environ.get('M2_SERVICE_KEY', '')
 # Kunci Fernet untuk password_encrypted (T22). Wajib diisi di Vercel, jangan di-commit.
 M3_PASSWORD_KEY = os.environ.get('M3_PASSWORD_KEY', '')
 # Signed URL berkas KTP dan selfie dari bucket privat (T22, T36). Jangan di-commit.

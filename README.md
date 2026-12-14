@@ -82,10 +82,12 @@ Aturan penting yang dijaga sistem:
 | Penangguhan, laporan pembeli, banding, aktifkan kembali, dan email pemberitahuan | ✅ Backend jalan |
 | Halaman admin: verifikasi dan kelola partner | ⏳ Belum dibuat |
 | Halaman lapor toko dan halaman banding | ⏳ Belum dibuat |
-| Kabar status partner ke Modul 5, layar penangguhan di Modul 4, ringkasan untuk dashboard Modul 2 | ⏳ Menunggu kesepakatan dengan modul terkait |
+| Status partner untuk layar penangguhan Modul 4 (`/partners/me/status`) dan ringkasan untuk dashboard Modul 2 (K-03) | ✅ Backend jalan |
+| Kabar status partner ke Modul 5 (event) | ⏳ Menunggu keputusan Modul 5 |
 
 Yang masih ditunggu dari modul lain:
-* **Modul 1:** role admin M3, supaya admin bisa login ke halaman admin Modul 3, dan kunci layanan untuk membuat akun partner.
+* **Modul 1:** role admin M3, supaya admin bisa login ke halaman admin Modul 3. Kunci layanan untuk membuat akun partner sudah aktif.
+* **Modul 2:** kunci layanan untuk memanggil ringkasan dashboard (K-03).
 * **Modul 5:** keputusan cara menerima kabar perubahan status partner.
 
 ---
