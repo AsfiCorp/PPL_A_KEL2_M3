@@ -54,6 +54,7 @@ Results on `2218b26`:
 | BUG-003 | **Open (Major)** — no 17+ age validation on `tanggal_lahir` (no validator, no `min`/`max` on date input) |
 | BUG-004 | **Open (Major)** — home page has no entry point to "Cek Status Pendaftaran" |
 | BUG-005 | **Open (Major)** — pending-registrant flow breaks across devices; only session-based redirect exists |
+| BUG-006 | **Open (Major)** — alasan penangguhan/penolakan hanya dicek non-kosong; simbol murni seperti `@#` diterima; detail fix di `docs/QA_REPORT_BUG006_validasi_alasan.md` |
 
 Full details and action items for the frontend developer are in
 `docs/QA_REPORT_FE_feature_partners.md`.
