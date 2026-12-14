@@ -776,6 +776,7 @@ paths:
                 tanggal_lahir:
                   type: string
                   format: date
+                  description: 'Pendaftar minimal berusia 17 tahun (syarat KTP) dan tanggal tidak boleh melewati hari ini. Pesan galat: "Usia minimal 17 tahun sesuai syarat KTP." atau "Tanggal lahir tidak boleh melewati hari ini."'
                   example: "1990-05-15"
                 foto_ktp:
                   type: string
@@ -1126,18 +1127,31 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
         '422':
-          description: Alasan penolakan belum diisi
+          description: |
+            Alasan penolakan kosong, atau isinya tidak jelas: kurang dari 10 karakter, lebih dari 500 karakter, atau hanya simbol tanpa huruf/angka (misalnya `@#`). Panjang dihitung setelah spasi di awal dan akhir dibuang. Status tidak berubah.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                success: false
-                error:
-                  code: VALIDATION_ERROR
-                  message: Alasan penolakan wajib diisi.
-                  fields:
-                    alasan_penolakan: Alasan penolakan wajib diisi.
+              examples:
+                kosong:
+                  summary: Alasan kosong
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Alasan penolakan wajib diisi.
+                      fields:
+                        alasan_penolakan: Alasan penolakan wajib diisi.
+                tidak_jelas:
+                  summary: Alasan tidak jelas (misalnya "@#")
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter).
+                      fields:
+                        alasan_penolakan: Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter).
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -1261,18 +1275,31 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
         '422':
-          description: Alasan penangguhan belum diisi
+          description: |
+            Alasan penangguhan kosong, atau isinya tidak jelas: kurang dari 10 karakter, lebih dari 500 karakter, atau hanya simbol tanpa huruf/angka (misalnya `@#`). Panjang dihitung setelah spasi di awal dan akhir dibuang. Status tidak berubah.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                success: false
-                error:
-                  code: VALIDATION_ERROR
-                  message: Alasan penangguhan wajib diisi.
-                  fields:
-                    alasan_penangguhan: Alasan penangguhan wajib diisi.
+              examples:
+                kosong:
+                  summary: Alasan kosong
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Alasan penangguhan wajib diisi.
+                      fields:
+                        alasan_penangguhan: Alasan penangguhan wajib diisi.
+                tidak_jelas:
+                  summary: Alasan tidak jelas (misalnya "@#")
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter).
+                      fields:
+                        alasan_penangguhan: Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter).
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -1662,18 +1689,31 @@ paths:
                   code: INVALID_STATUS_TRANSITION
                   message: Banding ini sudah diproses.
         '422':
-          description: Alasan penolakan banding belum diisi
+          description: |
+            Alasan penolakan banding kosong, atau isinya tidak jelas: kurang dari 10 karakter, lebih dari 500 karakter, atau hanya simbol tanpa huruf/angka (misalnya `@#`). Panjang dihitung setelah spasi di awal dan akhir dibuang. Status tidak berubah.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                success: false
-                error:
-                  code: VALIDATION_ERROR
-                  message: Alasan penolakan banding wajib diisi.
-                  fields:
-                    alasan: Alasan penolakan banding wajib diisi.
+              examples:
+                kosong:
+                  summary: Alasan kosong
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Alasan penolakan banding wajib diisi.
+                      fields:
+                        alasan: Alasan penolakan banding wajib diisi.
+                tidak_jelas:
+                  summary: Alasan tidak jelas (misalnya "@#")
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter).
+                      fields:
+                        alasan: Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter).
         '500':
           $ref: '#/components/responses/InternalError'
         '503':

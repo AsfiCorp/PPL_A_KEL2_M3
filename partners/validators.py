@@ -66,3 +66,57 @@ def validate_strong_password(value):
         )
 
     return value
+
+
+# ---------------------------------------------------------------------------
+# Alasan admin (BUG-006 QA Sprint 2): alasan penolakan, penangguhan, dan
+# penolakan banding dikirim ke partner lewat email dan halaman status, jadi
+# isinya harus berupa keterangan yang jelas, bukan simbol saja seperti "@#".
+# Dipakai bersama oleh API admin dan halaman admin.
+# ---------------------------------------------------------------------------
+ALASAN_MIN_LENGTH = 10
+ALASAN_MAX_LENGTH = 500
+MSG_ALASAN_TIDAK_VALID = (
+    "Alasan wajib diisi dengan keterangan yang jelas "
+    "(minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter)."
+)
+
+
+def alasan_error(value):
+    """Kembalikan None kalau alasan (sudah di-strip) valid, atau pesan galat."""
+    if not isinstance(value, str):
+        return MSG_ALASAN_TIDAK_VALID
+    alasan = value.strip()
+    if not ALASAN_MIN_LENGTH <= len(alasan) <= ALASAN_MAX_LENGTH:
+        return MSG_ALASAN_TIDAK_VALID
+    if not any(ch.isalnum() for ch in alasan):
+        return MSG_ALASAN_TIDAK_VALID
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Usia pendaftar (BUG-003 QA Sprint 2): KTP baru dimiliki mulai usia 17 tahun.
+# ---------------------------------------------------------------------------
+USIA_MINIMAL = 17
+MSG_USIA_MINIMAL = "Usia minimal 17 tahun sesuai syarat KTP."
+MSG_TANGGAL_LAHIR_MASA_DEPAN = "Tanggal lahir tidak boleh melewati hari ini."
+
+
+def hitung_usia(tanggal_lahir, hari_ini):
+    return hari_ini.year - tanggal_lahir.year - (
+        (hari_ini.month, hari_ini.day) < (tanggal_lahir.month, tanggal_lahir.day)
+    )
+
+
+def validate_usia_minimal(tanggal_lahir, hari_ini=None):
+    """Tolak tanggal lahir di masa depan dan pendaftar di bawah 17 tahun."""
+    if tanggal_lahir is None:
+        return tanggal_lahir
+    if hari_ini is None:
+        from django.utils import timezone
+        hari_ini = timezone.localdate()
+    if tanggal_lahir > hari_ini:
+        raise serializers.ValidationError(MSG_TANGGAL_LAHIR_MASA_DEPAN)
+    if hitung_usia(tanggal_lahir, hari_ini) < USIA_MINIMAL:
+        raise serializers.ValidationError(MSG_USIA_MINIMAL)
+    return tanggal_lahir
