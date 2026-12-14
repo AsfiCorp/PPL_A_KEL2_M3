@@ -87,7 +87,6 @@ Aturan penting yang dijaga sistem:
 
 Yang masih ditunggu dari modul lain:
 * **Modul 1:** role admin M3, supaya admin bisa login ke halaman admin Modul 3. Kunci layanan untuk membuat akun partner sudah aktif.
-* **Modul 2:** kunci layanan untuk memanggil ringkasan dashboard (K-03).
 * **Modul 5:** keputusan cara menerima kabar perubahan status partner.
 
 ---
