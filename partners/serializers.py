@@ -9,7 +9,12 @@ from rest_framework import serializers
 
 from .models import Partner
 from .passwords import encrypt_password, password_rule_error
-from .validators import validate_image_document, validate_nik, validate_strong_password
+from .validators import (
+    validate_image_document,
+    validate_nik,
+    validate_strong_password,
+    validate_usia_minimal,
+)
 
 User = get_user_model()
 
@@ -191,6 +196,9 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         if value:
             return validate_strong_password(value)
         return value
+
+    def validate_tanggal_lahir(self, value):
+        return validate_usia_minimal(value)
 
     def validate(self, attrs):
         if attrs.get('complete_registration'):

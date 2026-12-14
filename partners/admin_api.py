@@ -35,6 +35,7 @@ from .authentication import M3AdminAPIView, success
 from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 from .passwords import PasswordDecryptError, decrypt_password
 from .suspension import appeal_url, current_suspension_log
+from .validators import alasan_error
 
 logger = logging.getLogger(__name__)
 
@@ -196,12 +197,20 @@ def _paginate(request, qs, serialize):
 
 
 def _required_text(request, field, message):
-    """Ambil teks wajib dari body JSON. Kembalikan (teks, error_response)."""
+    """Ambil alasan wajib dari body JSON. Kembalikan (teks, error_response).
+
+    Kosong memakai pesan AC (`message`). Isi yang tidak jelas, misalnya simbol saja
+    seperti "@#", kurang dari 10 karakter, atau lebih dari 500 karakter, memakai
+    MSG_ALASAN_TIDAK_VALID (BUG-006 QA Sprint 2).
+    """
     body = request.data if hasattr(request.data, "get") else {}
     value = body.get(field)
     value = value.strip() if isinstance(value, str) else ""
     if not value:
         return None, error_response(422, "VALIDATION_ERROR", message, fields={field: message})
+    invalid = alasan_error(value)
+    if invalid:
+        return None, error_response(422, "VALIDATION_ERROR", invalid, fields={field: invalid})
     return value, None
 
 

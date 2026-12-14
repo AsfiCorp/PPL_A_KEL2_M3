@@ -97,7 +97,7 @@ class AdminActionEventTest(AdminApiTestBase):
         make_due(old)
         self.event_post.return_value = None
         q = make_partner("b", status="terverifikasi")
-        self.client.post(f"{ADMIN}/{q.id}/suspend", {"alasan_penangguhan": "Alasan."}, format="json")
+        self.client.post(f"{ADMIN}/{q.id}/suspend", {"alasan_penangguhan": "Pesanan tidak pernah dikirim."}, format="json")
         statuses = [r.status for r in outbox()]
         self.assertEqual(statuses, ["sent", "sent"])
         sent_ids = [c.args[0]["event_id"] for c in self.event_post.call_args_list]
