@@ -79,7 +79,15 @@ components:
       description: |
         Token login dari M1 (disimpan browser di `auth_session`, berlaku 8 jam). M3 mengecek token lewat `GET /api/m1/v1/me` dengan cache 5 menit.
         Admin M3 dikenali dari `role` di `/me` (kode role admin M3 dari M1). Permission dipakai setelah `/me` mengirim daftar permission.
-        Permission M3 (format `partner.entitas.aksi`, Kontrak Slug RBAC M1 v1.1): `partner.vendor.view`, `partner.vendor.approve`, `partner.vendor.reject`, `partner.vendor.suspend`, `partner.vendor.activate`, `partner.appeal.view`, `partner.appeal.reject`, `partner.appeal.submit`, `partner.report.view`, `partner.report.reject`. Entitas `appeal` dan `report` belum ada di contoh kontrak, jadi menunggu persetujuan pengelola Hak Akses M1.
+        Permission admin M3 (format `partner.entitas.aksi`, hanya slug dari daftar Kontrak Slug RBAC M1 v1.1):
+
+        - `partner.vendor.view`: melihat daftar dan detail partner, termasuk berkas identitas.
+        - `partner.vendor.approve`: menyetujui pendaftaran dan mencoba lagi pembuatan akun M1.
+        - `partner.vendor.reject`: menolak pendaftaran.
+        - `partner.vendor.suspend`: menangguhkan partner dan mengirim ulang email penangguhan.
+        - `partner.partnership.manage`: mengelola partner yang ditangguhkan, yaitu melihat dan menolak laporan pembeli, melihat dan menolak banding, serta mengaktifkan kembali partner.
+
+        Partner tidak memerlukan permission khusus. Partner dikenali dari `partner_id` di `/me`.
     serviceKey:
       type: apiKey
       in: header
@@ -1142,7 +1150,7 @@ paths:
       description: |
         Dipakai kalau saat approve akun M1 gagal dibuat (`m1_user_id` masih `null`). M3 memanggil lagi `POST /api/m1/v1/users` dengan header `X-Service-Key` milik M3.
         Hanya untuk partner `terverifikasi` atau `ditangguhkan` yang belum punya akun M1. Kalau email sudah terdaftar di M1, akun yang ada ditautkan.
-        Tanpa body. Dikerjakan di T22.
+        Tanpa body. Permission: `partner.vendor.approve`. Dikerjakan di T22.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -1277,7 +1285,7 @@ paths:
       description: |
         Hanya bisa kalau partner punya banding berstatus `menunggu`. Banding ditandai `diterima`, lalu `ditangguhkan` → `terverifikasi`.
         Partner menerima email, dan event `partner.activated` membuat toko tampil lagi di M5. Layar penangguhan di M4 hilang karena `GET /partners/me/status` menjawab `boleh_beraktivitas: true`.
-        Tanpa banding yang menunggu dijawab 409. `alasan_penangguhan` dikosongkan. Permission: `partner.vendor.activate`. Dikerjakan di T23.
+        Tanpa banding yang menunggu dijawab 409. `alasan_penangguhan` dikosongkan. Permission: `partner.partnership.manage`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:
@@ -1459,7 +1467,7 @@ paths:
       summary: Ajukan banding (M3-US4 AC-4)
       description: |
         Hanya untuk partner `ditangguhkan`. Banding tercatat dengan status `menunggu`, dan admin M3 menerima email "banding masuk".
-        Hanya boleh satu banding `menunggu` per partner. Banding yang ditolak boleh diajukan lagi dengan link yang sama. Lewat login, permission `partner.appeal.submit`; lewat link email tidak perlu login. Dikerjakan di T23.
+        Hanya boleh satu banding `menunggu` per partner. Banding yang ditolak boleh diajukan lagi dengan link yang sama. Lewat login cukup token partner (dikenali dari `partner_id` di `/me`), tanpa permission khusus. Lewat link email tidak perlu login. Dikerjakan di T23.
       security:
         - {}
         - bearerAuth: []
@@ -1547,7 +1555,7 @@ paths:
     get:
       tags: ["[SPRINT 2] Banding Partner (M3-US4)"]
       summary: Daftar banding untuk admin (M3-US4 AC-3)
-      description: Dipakai halaman Kelola Partner. Permission `partner.appeal.view`. Dikerjakan di T23.
+      description: Dipakai halaman Kelola Partner. Permission `partner.partnership.manage`. Dikerjakan di T23.
       parameters:
         - name: status
           in: query
@@ -1600,7 +1608,7 @@ paths:
       summary: Tolak banding dengan alasan (M3-US4 AC-6, AC-7)
       description: |
         Banding menjadi `ditolak`, status partner tetap `ditangguhkan`, dan partner menerima email berisi alasan penolakan. Partner boleh mengajukan banding lagi.
-        Permission: `partner.appeal.reject`. Dikerjakan di T23.
+        Permission: `partner.partnership.manage`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/AppealId'
       requestBody:
@@ -1759,7 +1767,7 @@ paths:
       summary: Daftar laporan pembeli untuk admin (M3-US4 AC-3)
       description: |
         Dipakai Kelola Partner untuk rekap laporan per kategori. Jumlah laporan baru per partner juga ada di field `laporan_baru` pada `GET /admin/partners`.
-        Permission `partner.report.view`. Dikerjakan di T23.
+        Permission `partner.partnership.manage`. Dikerjakan di T23.
       parameters:
         - name: partner_id
           in: query
@@ -1812,7 +1820,7 @@ paths:
       summary: Abaikan laporan baru untuk satu partner
       description: |
         Semua laporan berstatus `baru` untuk partner ini menjadi `diabaikan`. Status partner tidak berubah. Dipakai tombol Abaikan Laporan di Kelola Partner.
-        Permission `partner.report.reject`. Dikerjakan di T23.
+        Permission `partner.partnership.manage`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:

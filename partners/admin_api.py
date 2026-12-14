@@ -287,7 +287,7 @@ def _link_existing_m1_account(partner, admin_token):
 # ---------------------------------------------------------------------------
 
 class AdminPartnerListView(M3AdminAPIView):
-    """GET /api/m3/v1/admin/partners (permission m3.partners.view)."""
+    """GET /api/m3/v1/admin/partners (permission partner.vendor.view)."""
 
     def get(self, request):
         params = request.query_params
@@ -389,7 +389,7 @@ class _AdminPartnerActionView(M3AdminAPIView):
 
 
 class AdminPartnerApproveView(_AdminPartnerActionView):
-    """POST .../{id}/approve (m3.partners.approve).
+    """POST .../{id}/approve (partner.vendor.approve).
 
     Status diubah dulu, lalu akun partner dibuat di M1 di luar transaksi. Kegagalan
     M1 tidak membatalkan approve: respons tetap 200 dengan `m1_account.created` false.
@@ -403,7 +403,7 @@ class AdminPartnerApproveView(_AdminPartnerActionView):
 
 
 class AdminPartnerRejectView(_AdminPartnerActionView):
-    """POST .../{id}/reject (m3.partners.reject), body {"alasan_penolakan": "..."}."""
+    """POST .../{id}/reject (partner.vendor.reject), body {"alasan_penolakan": "..."}."""
 
     to_status = "ditolak"
     success_message = MSG_REJECTED
@@ -418,7 +418,7 @@ class AdminPartnerRejectView(_AdminPartnerActionView):
 
 
 class AdminPartnerM1AccountView(M3AdminAPIView):
-    """POST .../{id}/m1-account: tombol Coba Lagi untuk partner "menunggu akun M1".
+    """POST .../{id}/m1-account (partner.vendor.approve): tombol Coba Lagi untuk partner "menunggu akun M1".
 
     200 kalau akun berhasil dibuat atau ditautkan, 409 kalau partner belum
     terverifikasi atau akunnya sudah ada, 502 `M1_ACCOUNT_FAILED` kalau M1 gagal.
@@ -477,7 +477,7 @@ class AdminPartnerSuspendView(_AdminPartnerActionView):
 
 
 class AdminPartnerActivateView(_AdminPartnerActionView):
-    """POST .../{id}/activate (partner.vendor.activate).
+    """POST .../{id}/activate (partner.partnership.manage).
 
     Hanya kalau ada banding `menunggu`; banding itu ditandai `diterima`.
     """
@@ -508,7 +508,7 @@ class AdminPartnerActivateView(_AdminPartnerActionView):
 
 
 class AdminPartnerEmailView(M3AdminAPIView):
-    """POST .../{id}/emails: Kirim Ulang Email penangguhan. Status tidak berubah.
+    """POST .../{id}/emails (partner.vendor.suspend): Kirim Ulang Email penangguhan. Status tidak berubah.
 
     Link banding sama selama penangguhan yang sama masih berjalan.
     502 `EMAIL_FAILED` kalau server email menolak atau tidak bisa dihubungi.
@@ -561,7 +561,7 @@ def _filter_partner_id(qs, params):
 
 
 class AdminAppealListView(M3AdminAPIView):
-    """GET /api/m3/v1/admin/appeals (partner.appeal.view): filter status, partner_id."""
+    """GET /api/m3/v1/admin/appeals (partner.partnership.manage): filter status, partner_id."""
 
     def get(self, request):
         qs = PartnerAppeal.objects.select_related("partner").order_by("-created_at", "-id")
@@ -574,7 +574,7 @@ class AdminAppealListView(M3AdminAPIView):
 
 
 class AdminAppealRejectView(M3AdminAPIView):
-    """POST /api/m3/v1/admin/appeals/{id}/reject (partner.appeal.reject), body {"alasan": "..."}.
+    """POST /api/m3/v1/admin/appeals/{id}/reject (partner.partnership.manage), body {"alasan": "..."}.
 
     Status partner tetap `ditangguhkan`; partner boleh mengajukan banding lagi.
     """
@@ -612,7 +612,7 @@ class AdminAppealRejectView(M3AdminAPIView):
 # ---------------------------------------------------------------------------
 
 class AdminReportListView(M3AdminAPIView):
-    """GET /api/m3/v1/admin/reports (partner.report.view): filter partner_id, status."""
+    """GET /api/m3/v1/admin/reports (partner.partnership.manage): filter partner_id, status."""
 
     def get(self, request):
         qs = PartnerReport.objects.select_related("partner").order_by("-created_at", "-id")
@@ -625,7 +625,7 @@ class AdminReportListView(M3AdminAPIView):
 
 
 class AdminPartnerReportRejectView(M3AdminAPIView):
-    """POST .../{id}/reports/reject (partner.report.reject): laporan `baru` -> `diabaikan`."""
+    """POST .../{id}/reports/reject (partner.partnership.manage): laporan `baru` -> `diabaikan`."""
 
     def post(self, request, pk):
         if not Partner.objects.filter(pk=pk).exists():
