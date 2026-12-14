@@ -52,7 +52,7 @@
         </aside>
     {% endif %}
 
-    <main class="main-content">
+    <main class="main-content {% block main_class %}{% endblock %}">
         <div class="message-stack" id="message-stack" aria-live="polite">
             {% if messages %}
                 {% for message in messages %}

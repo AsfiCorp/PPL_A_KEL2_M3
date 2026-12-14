@@ -106,16 +106,38 @@ def register_partner(request):
 @never_cache
 def registration_status(request):
     partner = None
+    lookup_mode = request.GET.get('lookup') == '1'
+    lookup_email = request.GET.get('email', '').strip()
+    lookup_error = None
+
+    if lookup_email:
+        partner = Partner.objects.filter(email_usaha__iexact=lookup_email).first()
+        lookup_mode = partner is None
+        if lookup_mode:
+            lookup_error = 'Pendaftaran dengan email tersebut tidak ditemukan.'
+
     partner_id_param = request.GET.get('partner_id')
-    if partner_id_param:
+    if not lookup_email and partner_id_param:
         # Kode PRT dihapus (T18): parameter berisi nomor partner (id).
         if str(partner_id_param).isdigit():
             partner = Partner.objects.filter(pk=int(partner_id_param)).first()
 
-    if not partner:
+    if not lookup_email and not partner and not lookup_mode:
         application_id = request.session.get('partner_application_id')
         if application_id is not None:
             partner = Partner.objects.filter(pk=application_id).first()
+
+    if lookup_mode:
+        return render(
+            request,
+            'partners/registration_status.html',
+            {
+                'active_page': 'my_store',
+                'lookup_mode': True,
+                'lookup_email': lookup_email,
+                'lookup_error': lookup_error,
+            },
+        )
 
     if not partner:
         return redirect('partner_ui:partner-registration')
