@@ -46,6 +46,10 @@ class AdminApiTestBase(TestCase):
         self.find_user = p_find.start()
         self.addCleanup(p_create.stop)
         self.addCleanup(p_find.stop)
+        # Event ke M5 tidak pernah dikirim sungguhan di test.
+        p_event = mock.patch("partners.events._post", return_value=None)
+        self.event_post = p_event.start()
+        self.addCleanup(p_event.stop)
         self.client = APIClient()
         self.client.credentials(HTTP_AUTHORIZATION="Bearer token-admin")
 

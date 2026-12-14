@@ -2,16 +2,23 @@
 
     GET /api/m3/v1/partners/me/status   status partner yang login, untuk guard.js di halaman M4
     GET /api/m3/v1/dashboard-summary    K-03: jumlah partner per status, untuk dashboard M2
+    GET|POST /api/m3/v1/internal/events/retry   kirim ulang event M5 yang tertunda (jadwal, CRON_SECRET)
 
 Keduanya tidak mengirim NIK, berkas, atau data pribadi lain.
 """
+import hmac
 from datetime import date
 
+from django.conf import settings
 from django.db.models import Count
 from rest_framework import status as http
+from rest_framework.permissions import AllowAny
+from rest_framework.views import APIView
+
+from . import events
 
 from .admin_api import MSG_NOT_FOUND, error_response, normalize_status
-from .authentication import M1AuthAPIView, success
+from .authentication import M1AuthAPIView, m3_exception_handler, success
 from .models import Partner, PartnerAppeal
 from .suspension import current_suspension_log
 
@@ -25,6 +32,7 @@ MSG_BUKAN_PARTNER = "Akun ini bukan akun partner."
 MSG_TANGGAL_INVALID = "Format tanggal harus YYYY-MM-DD."
 MSG_RENTANG_INVALID = "Tanggal awal tidak boleh setelah tanggal akhir."
 MSG_UNIT_INVALID = "unit_usaha_id harus berupa angka."
+MSG_CRON_DITOLAK = "Kunci jadwal tidak valid."
 
 
 # ---------------------------------------------------------------------------
@@ -129,3 +137,29 @@ class DashboardSummaryView(M1AuthAPIView):
             "total_ditolak": counts[Partner.StatusPendaftaran.DITOLAK],
             "total_ditangguhkan": counts[DITANGGUHKAN],
         })
+
+
+class EventRetryView(APIView):
+    """GET|POST /api/m3/v1/internal/events/retry: kirim ulang event M5 yang jadwalnya lewat.
+
+    Dipanggil penjadwal (Vercel Cron atau layanan cron lain) dengan header
+    `Authorization: Bearer <CRON_SECRET>`. Kalau CRON_SECRET kosong, endpoint selalu menolak.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get_exception_handler(self):
+        return m3_exception_handler
+
+    def _authorized(self, request):
+        secret = settings.CRON_SECRET
+        given = request.headers.get("Authorization", "")
+        return bool(secret) and hmac.compare_digest(given.encode(), f"Bearer {secret}".encode())
+
+    def get(self, request):
+        if not self._authorized(request):
+            return error_response(http.HTTP_401_UNAUTHORIZED, "UNAUTHENTICATED", MSG_CRON_DITOLAK)
+        return success(events.retry_due())
+
+    post = get
