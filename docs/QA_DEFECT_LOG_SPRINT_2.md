@@ -47,3 +47,25 @@ Mohon dites ulang. ✅ = selesai di backend, ⬜ = masih menunggu FE.
 | DEF-002 | ✅ Backend hanya menerima JPG/PNG, jadi SVG ditolak 422. ⬜ Sisa teks "SVG" ada di halaman daftar (FE). | Upload `.svg` → 422 |
 | BUG-005 | ✅ Backend siap. `GET /api/m3/v1/registrations?email=` mengembalikan status `pending`. ⬜ Pesan "pendaftaran masih diproses" dibuat di FE. | Cek status email pending → `pending` |
 | BUG-004 | ⬜ FE, tidak ada perubahan backend. | – |
+
+## Hasil verifikasi QA terhadap catatan backend — 2026-12-14 (Athaillah)
+
+Verifikasi dilakukan terhadap kode aktual `origin/test` @ `3562618` (bukan hanya
+membaca catatan). Hasil: **semua klaim ✅ Hari terbukti benar di kode.**
+
+| ID | Klaim Hari | Bukti yang saya periksa | Verdict QA |
+|---|---|---|---|
+| BUG-006 | Validasi alasan 10–500 char + alnum, tolak 422 | `validators.py:85 alasan_error()` (pesan persis usulan QA) + dipasang di `admin_api.py:38,211`; `tests_validasi_qa.py` 19 test mencakup `@#`, batas 9/10/500/501, spasi, status tetap, reject, tolak banding | ✅ **Backend Verified** — ⬜ UI (`admin_ui.py` hanya di `feature/partners`, masih `944eb9c`, tanpa `alasan_error`/`minlength`) |
+| BUG-003 | Usia minimal 17, tanggal masa depan ditolak | `validators.py validate_usia_minimal` (USIA_MINIMAL=17) + `serializers.validate_tanggal_lahir`; test tepat-17, kurang-sehari, 29 Feb, masa depan | ✅ **Backend Verified** — ⬜ FE (`min`/`max` di template belum ada) |
+| DEF-001 | Email akun dobel → 409 EMAIL_DUPLICATE "Email sudah terdaftar." | `serializers.py` pesan diubah ke "Email sudah terdaftar." (teks AC persis); commit `7fc2e12` (PR #51); test `test_email_akun_dobel_409` | ✅ **Verified — defect boleh ditutup** |
+| DEF-002 | SVG ditolak 422 | Belum ada test/keyword SVG eksplisit; penolakan via Pillow/ImageField (indirect). Klaim masuk akal, bukti test tidak eksplisit | ✅ Indirect — saran: 1 test eksplisit upload `.svg` |
+| BUG-005 | `registrations?email=` siap | `public_api.py RegistrationStatusView.get`: `?email=` validasi format → partner (termasuk `pending`) / 404 | ✅ **Backend Verified** — ⬜ FE (pesan "masih diproses" + link dari beranda) |
+| BUG-004 | Tidak ada perubahan backend | Benar — tidak ada diff backend terkait | ⬜ Open di FE |
+
+**Full regression gate `test` @ `3562618`: 233 tests, 0 failure, 0 error** (naik dari 174), `check` + migration check PASS.
+
+Status defect saat ini:
+- **Verified & bisa ditutup:** DEF-001.
+- **Backend Verified, menunggu FE:** BUG-006 (UI path), BUG-003 (template), BUG-005 (pesan FE + entry point — terkait BUG-004).
+- **Open:** BUG-004 (FE), DEF-002 sisa teks FE.
+
