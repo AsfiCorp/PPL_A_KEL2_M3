@@ -95,7 +95,7 @@ class SuspendTest(SuspensionTestBase):
             self.assertEqual(res.status_code, 409, status)
             self.assertEqual(res.json()["error"]["message"], MSG_INVALID_TRANSITION)
         self.assertEqual(self.client.post(f"{ADMIN}/partners/999/suspend",
-                                          {"alasan_penangguhan": "x"}, format="json").status_code, 404)
+                                          {"alasan_penangguhan": "Pesanan tidak pernah dikirim."}, format="json").status_code, 404)
 
     def test_laporan_baru_ditindaklanjuti_dan_ditautkan(self):
         partner = make_partner(1, status="terverifikasi")
@@ -280,9 +280,9 @@ class AdminAppealTest(SuspensionTestBase):
         res = self.client.post(url, {"alasan": ""}, format="json")
         self.assertEqual(res.status_code, 422)
         self.assertEqual(res.json()["error"]["message"], MSG_ALASAN_BANDING_WAJIB)
-        self.client.post(url, {"alasan": "Tidak cukup."}, format="json")
-        self.assertEqual(self.client.post(url, {"alasan": "Lagi."}, format="json").status_code, 409)
-        self.assertEqual(self.client.post(f"{ADMIN}/appeals/999/reject", {"alasan": "x"},
+        self.client.post(url, {"alasan": "Bukti belum cukup kuat."}, format="json")
+        self.assertEqual(self.client.post(url, {"alasan": "Bukti belum cukup kuat."}, format="json").status_code, 409)
+        self.assertEqual(self.client.post(f"{ADMIN}/appeals/999/reject", {"alasan": "Bukti belum cukup kuat."},
                                           format="json").status_code, 404)
 
     def test_aktifkan_kembali_setelah_banding(self):
@@ -299,7 +299,7 @@ class AdminAppealTest(SuspensionTestBase):
         self.assertEqual(mail.outbox[-1].to, [self.partner.email_usaha])
 
     def test_aktifkan_tanpa_banding_409(self):
-        self.client.post(f"{ADMIN}/appeals/{self.banding.pk}/reject", {"alasan": "x"}, format="json")
+        self.client.post(f"{ADMIN}/appeals/{self.banding.pk}/reject", {"alasan": "Bukti belum cukup kuat."}, format="json")
         res = self.client.post(f"{ADMIN}/partners/{self.partner.pk}/activate")
         self.assertEqual(res.status_code, 409)
         self.assertEqual(res.json()["error"]["message"], MSG_BELUM_BANDING)

@@ -204,7 +204,7 @@ class AdminRejectTest(AdminApiTestBase):
     def test_reject_bukan_pending_409(self):
         p = make_partner("a", "terverifikasi")
         res = self.client.post(f"{LIST_URL}/{p.id}/reject",
-                               {"alasan_penolakan": "x"}, format="json")
+                               {"alasan_penolakan": "Dokumen usaha tidak lengkap."}, format="json")
         self.assertEqual(res.status_code, 409)
         p.refresh_from_db()
         self.assertEqual(p.status, "terverifikasi")
