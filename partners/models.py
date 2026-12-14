@@ -244,7 +244,7 @@ class PartnerEventOutbox(models.Model):
 
 
 class PartnerReport(models.Model):
-    """Laporan pembeli dari ikon bendera di toko M5 (M3-US4, T23).
+    """Laporan pembeli dari halaman lapor M3 (link di footer M5) (M3-US4, T23).
 
     Tidak menyimpan IP atau identitas pelapor. `device_hash` dan `ip_hash` adalah
     HMAC dengan SECRET_KEY, hanya untuk membatasi laporan ganda dan banjir laporan.

@@ -14,7 +14,7 @@ info:
 
     **Sudah jalan di branch `test`**: `POST /partners`, `GET /partners`, `GET /partners/{id}`, `GET /registrations`, `GET /admin/partners`, `POST /admin/partners/{id}/approve`, `POST /admin/partners/{id}/reject`, `POST /admin/partners/{id}/m1-account`, serta semua endpoint T23: `suspend`, `activate`, `emails`, banding (`/appeals/form`, `/appeals`, `/admin/appeals`), dan laporan pembeli (`/partners/{id}/reports`, `/admin/reports`, `/admin/partners/{id}/reports/reject`). Endpoint lain masih kontrak yang sedang dikerjakan, jadi bentuknya bisa sedikit berubah.
 
-    **Alamat halaman M3.** Path halaman ditulis dengan awalan `/m3/...`, yaitu alamat lewat portal satu website M1 (rewrite `/m3`, sesuai Panduan Integrasi Modul dari M1). Selama portal belum di-deploy, halaman publik dibuka langsung di domain M3 tanpa awalan `/m3`, misalnya `https://araya-business-hub-m3.vercel.app/lapor/12/` dan `https://araya-business-hub-m3.vercel.app/banding/?token=...`. `guard.js` baru bisa bekerja setelah portal aktif, karena token login `auth_session` hanya ada di domain portal M1.
+    **Alamat halaman M3.** Path halaman ditulis dengan awalan `/m3/...`, yaitu alamat lewat portal satu website M1 (rewrite `/m3`, sesuai Panduan Integrasi Modul dari M1). Selama portal belum di-deploy, halaman publik dibuka langsung di domain M3 tanpa awalan `/m3`, misalnya `https://araya-business-hub-m3.vercel.app/lapor/` dan `https://araya-business-hub-m3.vercel.app/banding/?token=...`. `guard.js` baru bisa bekerja setelah portal aktif, karena token login `auth_session` hanya ada di domain portal M1.
 
     **Perubahan dari versi 1.0.0**
     - Kode `PRT-...` dihapus. `id` partner di M3 dipakai juga sebagai `partner_id` di M1, M4, dan M5.
@@ -23,7 +23,7 @@ info:
     - `POST /admin/partners/{id}/verify` diganti `/approve` dan `/reject`. `/reactivate` diganti `/activate`. Nama aksi mengikuti daftar aksi di Kelola Akses M1.
     - Penangguhan wajib disertai alasan. Pengaktifan kembali hanya bisa setelah partner mengajukan banding.
     - M4 tidak menerima event. Halaman partner M4 memasang script `guard.js` milik M3 yang memanggil `GET /partners/me/status`.
-    - Laporan pembeli: ikon bendera di tiap toko M5 membuka halaman lapor M3 (`/m3/lapor/{id}`). Laporan masuk lewat `POST /partners/{id}/reports`.
+    - Laporan pembeli: M5 cukup memasang satu link "Laporkan Toko" di footer menuju halaman lapor M3 (`/m3/lapor`). Pembeli memilih toko di halaman itu, lalu laporan masuk lewat `POST /partners/{id}/reports`.
     - Permission memakai Kontrak Standar Penulisan Slug RBAC M1 v1.1: domain `partner`, format `partner.entitas.aksi`. Slug lama `m3.partners.*` dan `m3.appeals.*` tidak dipakai lagi.
 
     **Aturan umum**
@@ -58,7 +58,7 @@ tags:
   - name: "[SPRINT 2] Banding Partner (M3-US4)"
     description: Partner yang ditangguhkan mengajukan banding dari layar penangguhan di M4 (sudah login) atau dari link di email penangguhan (tanpa login). Admin M3 membaca dan menolak banding.
   - name: "[SPRINT 2] Laporan Pembeli (M3-US4)"
-    description: Pembeli melaporkan toko lewat ikon bendera di tiap toko M5, yang membuka halaman lapor M3 `/m3/lapor/{id}`. Admin M3 melihat jumlah dan rekap laporan di Kelola Partner, lalu menangguhkan atau mengabaikan. Laporan tidak pernah menangguhkan partner secara otomatis.
+    description: Pembeli membuka halaman lapor M3 `/m3/lapor` dari link "Laporkan Toko" di footer M5, lalu memilih toko yang dilaporkan. Admin M3 melihat jumlah dan rekap laporan di Kelola Partner, lalu menangguhkan atau mengabaikan. Laporan tidak pernah menangguhkan partner secara otomatis.
   - name: "[SPRINT 2] Status Partner untuk M4 (M3-US4)"
     description: |
       Dipanggil script `/m3/static/partners/guard.js` buatan M3. M4 hanya memasang satu baris `<script src="/m3/static/partners/guard.js" defer></script>` di layout halaman partner.
@@ -1688,7 +1688,7 @@ paths:
       tags: ["[SPRINT 2] Laporan Pembeli (M3-US4)"]
       summary: Pembeli melaporkan toko (publik)
       description: |
-        Dipanggil halaman lapor `/m3/lapor/{id}` (selama portal belum aktif: `https://araya-business-hub-m3.vercel.app/lapor/{id}/`). Halaman dibuka dari ikon bendera di tiap toko M5; `{id}` adalah `id` toko dari K-06.
+        Dipanggil halaman lapor `/m3/lapor` (selama portal belum aktif: `https://araya-business-hub-m3.vercel.app/lapor/`). Halaman dibuka dari link "Laporkan Toko" di footer M5. Pembeli mencari dan memilih toko dari daftar toko terverifikasi (`GET /partners?q=`); `{id}` adalah `id` toko yang dipilih.
         Hanya untuk partner `terverifikasi`; selain itu 404. Satu perangkat (gabungan IP dan browser) hanya bisa melaporkan toko yang sama sekali sehari, dihitung per tanggal WIB (409). Satu jaringan (IP) maksimal 10 laporan per jam (429, bisa diatur lewat env `M3_REPORT_LIMIT_PER_HOUR`). IP tidak disimpan, hanya HMAC-nya.
         Tanpa login. Dikerjakan di T23.
       security: []

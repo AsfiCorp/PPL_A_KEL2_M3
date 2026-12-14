@@ -4,7 +4,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, HRFlowable
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, HRFlowable, Image
 )
 from reportlab.pdfgen import canvas
 from reportlab.graphics.shapes import Drawing, Rect, String, Line, Polygon, Group
@@ -59,7 +59,7 @@ def draw_ecosystem_diagram():
     d.add(String(18, 54, "MODUL 2", fontName="Helvetica-Bold", fontSize=7.5, fillColor=colors.HexColor("#1D4ED8")))
     d.add(String(18, 43, "Master Unit Usaha", fontName="Helvetica-Bold", fontSize=6.2, fillColor=colors.HexColor("#1E293B")))
     d.add(String(18, 33, "Kategori: Produk/Jasa", fontName="Helvetica", fontSize=5.5, fillColor=colors.HexColor("#475569")))
-    d.add(String(18, 24, "(Kontrak K-01)", fontName="Helvetica-Bold", fontSize=5.5, fillColor=colors.HexColor("#2563EB")))
+    d.add(String(18, 24, "(GET /unit-usaha)", fontName="Helvetica-Bold", fontSize=5.5, fillColor=colors.HexColor("#2563EB")))
 
     # Arrow M2 -> M3
     d.add(Line(97, 44, 122, 44, strokeColor=colors.HexColor("#64748B"), strokeWidth=1.2))
@@ -71,7 +71,7 @@ def draw_ecosystem_diagram():
     d.add(String(132, 54, "Manajemen Partner", fontName="Helvetica-Bold", fontSize=7, fillColor=colors.HexColor("#92400E")))
     d.add(String(132, 43, "• Pendaftaran Partner", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#78350F")))
     d.add(String(132, 33, "• Verifikasi Superadmin", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#78350F")))
-    d.add(String(132, 23, "• Cek Status (Kode PRT)", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#78350F")))
+    d.add(String(132, 23, "• Cek Status (Email Usaha)", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#78350F")))
     d.add(String(132, 13, "• Penangguhan Toko", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#78350F")))
 
     # Arrow M3 -> M1
@@ -81,7 +81,7 @@ def draw_ecosystem_diagram():
 
     # Modul 1
     d.add(Rect(267, 3, 105, 38, fillColor=colors.HexColor("#F0FDF4"), strokeColor=colors.HexColor("#16A34A"), strokeWidth=1.1, rx=3, ry=3))
-    d.add(String(273, 29, "MODUL 1: Auth & Divisi", fontName="Helvetica-Bold", fontSize=7, fillColor=colors.HexColor("#15803D")))
+    d.add(String(273, 29, "MODUL 1: Auth & Akun", fontName="Helvetica-Bold", fontSize=7, fillColor=colors.HexColor("#15803D")))
     d.add(String(273, 19, "Akun Admin Partner Terverifikasi", fontName="Helvetica", fontSize=5.5, fillColor=colors.HexColor("#166534")))
     d.add(String(273, 10, "Kelola Struktur Divisi Organisasi", fontName="Helvetica", fontSize=5.5, fillColor=colors.HexColor("#14532D")))
 
@@ -92,7 +92,7 @@ def draw_ecosystem_diagram():
 
     # Modul 5
     d.add(Rect(277, 42, 110, 44, fillColor=colors.HexColor("#FDF2F8"), strokeColor=colors.HexColor("#DB2777"), strokeWidth=1.1, rx=3, ry=3))
-    d.add(String(284, 73, "MODUL 5: Marketplace", fontName="Helvetica-Bold", fontSize=7, fillColor=colors.HexColor("#BE185D")))
+    d.add(String(284, 73, "MODUL 5: Katalog", fontName="Helvetica-Bold", fontSize=7, fillColor=colors.HexColor("#BE185D")))
     d.add(String(284, 63, "Toko Partner Terverifikasi", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#9D174D")))
     d.add(String(284, 52, "Guest Checkout (No Login)", fontName="Helvetica-Bold", fontSize=5.8, fillColor=colors.HexColor("#831843")))
 
@@ -104,7 +104,7 @@ def draw_ecosystem_diagram():
     # Modul 4
     d.add(Rect(419, 12, 92, 74, fillColor=colors.HexColor("#F5F3FF"), strokeColor=colors.HexColor("#7C3AED"), strokeWidth=1.1, rx=3, ry=3))
     d.add(String(425, 74, "MODUL 4", fontName="Helvetica-Bold", fontSize=7.5, fillColor=colors.HexColor("#6D28D9")))
-    d.add(String(425, 63, "Katalog & Order", fontName="Helvetica-Bold", fontSize=6.5, fillColor=colors.HexColor("#5B21B6")))
+    d.add(String(425, 63, "Penjualan", fontName="Helvetica-Bold", fontSize=6.5, fillColor=colors.HexColor("#5B21B6")))
     d.add(String(425, 52, "• Produk / Jasa Toko", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#4C1D95")))
     d.add(String(425, 42, "• Invoice Publik", fontName="Helvetica", fontSize=5.8, fillColor=colors.HexColor("#4C1D95")))
     d.add(String(425, 32, "• Tracking Guest", fontName="Helvetica-Bold", fontSize=5.8, fillColor=colors.HexColor("#4338CA")))
@@ -170,7 +170,7 @@ def draw_stepper_and_state_diagram():
     # Box Status PENDING
     d.add(Rect(180, 5, 160, 36, fillColor=colors.HexColor("#FEF3C7"), strokeColor=colors.HexColor("#D97706"), strokeWidth=1.2, rx=3, ry=3))
     d.add(String(186, 30, "HALAMAN STATUS (PENDING)", fontName="Helvetica-Bold", fontSize=6.8, fillColor=colors.HexColor("#B45309")))
-    d.add(String(186, 21, "Terbit Kode PRT-YYYYMMDD-XXXX", fontName="Helvetica-Bold", fontSize=5.8, fillColor=colors.HexColor("#92400E")))
+    d.add(String(186, 21, "Cek status pakai email usaha", fontName="Helvetica-Bold", fontSize=5.8, fillColor=colors.HexColor("#92400E")))
     d.add(String(186, 12, "DIKUNCI: Tidak bisa kembali ke form", fontName="Helvetica-Bold", fontSize=5.5, fillColor=colors.HexColor("#DC2626")))
 
     # Accept branch (Left)
@@ -205,7 +205,7 @@ def draw_erd_diagram_detailed():
 
     fields_partners = [
         "1.  id : bigint [PRIMARY KEY, AUTO_INCREMENT]",
-        "2.  partner_id : varchar(30) [UNIQUE, INDEX, KODE PRT]",
+        "2.  m1_user_id : int [NULL, INDEX, id akun partner di M1]",
         "3.  nama_usaha : varchar(255) [NOT NULL]",
         "4.  kategori_usaha : varchar(50) ['Produk' | 'Jasa']",
         "5.  unit_usaha_id : int [FK Logic -> Modul 2]",
@@ -213,7 +213,7 @@ def draw_erd_diagram_detailed():
         "7.  alamat_usaha : text [NOT NULL]",
         "8.  nomor_telepon_usaha : varchar(30) [NOT NULL]",
         "9.  email : varchar(255) [UNIQUE, NOT NULL]",
-        "10. password_hash : text [NOT NULL, BCRYPT]",
+        "10. password_encrypted : text [NULL, terenkripsi sementara]",
         "11. profil_usaha : text / file_path [NULLABLE]",
         "12. penanggung_jawab_nama : varchar(255) [NOT NULL]",
         "13. penanggung_jawab_nik : varchar(16) [NOT NULL]",
@@ -371,18 +371,18 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
     # Title Banner
     story.append(Paragraph("ARAYA HUB: PANDUAN RESMI ALUR SISTEM & ROADMAP TASK MODUL 3", title_style))
     story.append(Spacer(1, 2))
-    story.append(Paragraph("Dokumen Acuan Tunggal Resmi: Arsitektur Ekosistem B2B2C, Skema Basis Data Rinci, Integrasi API, dan Roadmap Task 5 Role Tim", subtitle_style))
+    story.append(Paragraph("Dokumen Acuan Tunggal Resmi: Arsitektur Ekosistem B2B2C, Skema Basis Data Rinci, Integrasi API, dan Roadmap Task 5 Role Tim. Revisi 12 Desember 2026: task Sprint 2 disusun ulang (M3-US5 dihapus), alur penangguhan, laporan pembeli, dan banding, akun admin M3, permission sesuai Kontrak Slug RBAC M1 v1.1, integrasi dengan M1, M2, M4, M5 (bagian 5 dan 6).", subtitle_style))
     story.append(Spacer(1, 3))
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#1E3A8A"), spaceBefore=2, spaceAfter=4))
 
     # Identitas 5 Role Tim
     team_data = [
         [Paragraph("Role Tim", tbl_header), Paragraph("Penanggung Jawab", tbl_header), Paragraph("Fokus Deliverable Utama", tbl_header)],
-        [Paragraph("<b>Analis & Desain</b>", tbl_cell_bold), Paragraph("<b>Milda</b>", tbl_cell_bold), Paragraph("Use Case, Wireframe, Prototipe Figma (Landing Page, Stepper Form, Status, Dashboard Admin)", tbl_cell)],
-        [Paragraph("<b>Frontend Developer</b>", tbl_cell_bold), Paragraph("<b>Melda</b>", tbl_cell_bold), Paragraph("Slicing UI HTML/CSS, Integrasi Form Stepper, Kunci Navigasi Status, Redirect Login Modul 1", tbl_cell)],
-        [Paragraph("<b>Backend Developer</b>", tbl_cell_bold), Paragraph("<b>Moch Hary</b>", tbl_cell_bold), Paragraph("RESTful API, Validasi Serializer, Hashing Akun, Integrasi Lintas Modul, CI/CD Actions", tbl_cell)],
-        [Paragraph("<b>QA / Acceptance Tester</b>", tbl_cell_bold), Paragraph("<b>Atha</b>", tbl_cell_bold), Paragraph("Test Cases, Automated Tests DRF, Pengujian Navigasi, Verifikasi Kepatuhan Respon", tbl_cell)],
-        [Paragraph("<b>Database Specialist</b>", tbl_cell_bold), Paragraph("<b>Akbar</b>", tbl_cell_bold), Paragraph("Skema Tabel `partners` (22 Kolom) & `partner_status_logs`, Indexing `partner_id`, Fixtures", tbl_cell)]
+        [Paragraph("<b>Analis</b>", tbl_cell_bold), Paragraph("<b>Milda</b>", tbl_cell_bold), Paragraph("Use Case, User Story & AC, Sequence/Class Diagram, Matriks Event, Dokumentasi", tbl_cell)],
+        [Paragraph("<b>Frontend Developer</b>", tbl_cell_bold), Paragraph("<b>Trimeldawani</b>", tbl_cell_bold), Paragraph("Slicing UI HTML/CSS, Integrasi Form Stepper, Kunci Navigasi Status, Redirect Login Modul 1", tbl_cell)],
+        [Paragraph("<b>Backend Developer + Scrum Master</b>", tbl_cell_bold), Paragraph("<b>Hari</b>", tbl_cell_bold), Paragraph("RESTful API, Validasi Serializer, Hashing Akun, Integrasi Lintas Modul, CI/CD Actions", tbl_cell)],
+        [Paragraph("<b>QA / Acceptance Tester</b>", tbl_cell_bold), Paragraph("<b>Athailah</b>", tbl_cell_bold), Paragraph("Test Cases, Automated Tests DRF, Pengujian Navigasi, Verifikasi Kepatuhan Respon", tbl_cell)],
+        [Paragraph("<b>Desain + Database</b>", tbl_cell_bold), Paragraph("<b>Akbar</b>", tbl_cell_bold), Paragraph("Figma Sprint 2 (mengikuti tampilan dashboard M1: logo, warna, header), Skema Tabel `partners` (22 Kolom) & `partner_status_logs`, Index `(status, unit_usaha_id)`, Fixtures", tbl_cell)]
     ]
     t_team = Table(team_data, colWidths=[110, 95, 318])
     t_team.setStyle(TableStyle([
@@ -398,12 +398,12 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
     story.append(Spacer(1, 5))
 
     # SECTION 1: ARSITEKTUR & PENJELASAN PRT
-    story.append(Paragraph("1. Arsitektur Ekosistem B2B2C & Arti Kode 'PRT'", h1_style))
+    story.append(Paragraph("1. Arsitektur Ekosistem B2B2C & Pengenal Partner", h1_style))
     story.append(Paragraph(
         "• <b>Organisasi = Partner</b>: Pelaku usaha B2B penjual produk atau jasa. Modul 3 adalah gerbang legalitas platform.<br/>"
         "• <b>Customer = Guest</b>: Pelanggan akhir berbelanja di Modul 5 tanpa kewajiban login/register di Modul 1. Data identitas dasar ditangkap saat checkout dan dicatat di Modul 4. Pelacakan pesanan menggunakan nomor invoice publik.<br/>"
         "• <b>Aturan Kategori Usaha</b>: Satu partner <b>strictly hanya boleh bernilai 'Produk' ATAU 'Jasa'</b> (mutually exclusive) dan semuanya dijual online.<br/>"
-        "• <b>Arti Kode 'PRT'</b>: Singkatan dari <b>Partner</b> (atau <i>Partner Registration Ticket</i>). Kode string acak unik berbasis tanggal (format: <code>PRT-YYYYMMDD-XXXX</code>) yang diterbitkan otomatis saat submit pendaftaran sebagai nomor pelacakan publik tanpa mengekspos ID auto-increment basis data.",
+        "• <b>Pengenal Partner</b>: <code>id</code> partner (angka) di M3. Nomor yang sama disimpan M1 sebagai <code>partner_id</code> dan dipakai M4, M5, dan isi event. Kode <code>PRT-YYYYMMDD-XXXX</code> dari Sprint 1 <b>dihapus di Sprint 2</b>, dan cek status memakai email usaha (lihat bagian 6).",
         body_style
     ))
     story.append(Spacer(1, 3))
@@ -411,15 +411,15 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
     story.append(Spacer(1, 4))
 
     # SECTION 2: ALUR RESMI PENDAFTARAN & ATURAN NAVIGASI
-    story.append(Paragraph("2. Alur Resmi Pendaftaran Partner & Aturan Navigasi State (Milda & Melda)", h1_style))
+    story.append(Paragraph("2. Alur Resmi Pendaftaran Partner & Aturan Navigasi State (Milda & Trimeldawani)", h1_style))
     story.append(Paragraph(
         "Alur pendaftaran partner berlangsung secara berurutan melalui tahapan UI:<br/>"
         "1. <b>Landing Page Partner (UI-01)</b>: Halaman portal informasi awal kemitraan dengan tombol 'Daftar Sekarang'.<br/>"
-        "2. <b>Form Info Usaha</b>: Mengisi identitas usaha, memilih unit usaha dari API Modul 2 (<code>GET /api/m2/v1/business-units</code>).<br/>"
+        "2. <b>Form Info Usaha</b>: Mengisi identitas usaha, memilih unit usaha dari API Modul 2 (<code>GET /api/v1/unit-usaha</code>).<br/>"
         "3. <b>Form Dokumen (NPWP Dihapus)</b>: Mengisi NIK (16 digit), <b>Upload Foto KTP</b>, dan <b>Upload Foto Orang Memegang KTP (Selfie KTP)</b>.<br/>"
-        "4. <b>Form Akun Aplikasi</b>: Input <b>Email dan Password Akun</b> yang dipersiapkan untuk login ke Modul 1 setelah di-approve.<br/>"
+        "4. <b>Form Akun Aplikasi</b>: Input <b>Email dan Password Akun</b> yang dipersiapkan untuk login ke Modul 1 setelah di-approve. Password memakai aturan M1 (8–72 byte, huruf dan angka, tidak sama dengan email) dan disimpan terenkripsi sementara sampai akun M1 dibuat.<br/>"
         "5. <b>Halaman Konfirmasi</b>: Meninjau seluruh ringkasan data sebelum submit multipart ke backend Modul 3.<br/>"
-        "<b>Aturan Navigasi Halaman Status (Wajib Dipatuhi Milda & Melda)</b>:<br/>"
+        "<b>Aturan Navigasi Halaman Status (Wajib Dipatuhi Milda & Trimeldawani)</b>:<br/>"
         "• <b>Saat Status Pending (Menunggu Verifikasi)</b>: Halaman <b>DIKUNCI</b>. Pendaftar tidak bisa kembali ke formulir sebelumnya untuk mencegah duplikasi data.<br/>"
         "• <b>Saat Status Terverifikasi (Accepted)</b>: Menampilkan ucapan selamat dan tombol aksi <b>'Login ke Akun'</b> yang langsung mengarahkan ke Halaman Login Modul 1.<br/>"
         "• <b>Saat Status Ditolak (Rejected)</b>: Menampilkan keterangan penolakan dan <b>Alasan Penolakan</b>, serta tombol <b>'Coba Mendaftar Lagi'</b> (kembali ke formulir awal). "
@@ -444,30 +444,30 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
     story.append(Spacer(1, 5))
 
     api_matrix = [
-        [Paragraph("Langkah UI", tbl_header), Paragraph("Aksi Integrasi", tbl_header), Paragraph("Endpoint & Kontrak", tbl_header), Paragraph("Instruksi Frontend (Melda)", tbl_header)],
+        [Paragraph("Langkah UI", tbl_header), Paragraph("Aksi Integrasi", tbl_header), Paragraph("Endpoint & Kontrak", tbl_header), Paragraph("Instruksi Frontend (Trimeldawani)", tbl_header)],
         [
             Paragraph("<b>Step 1: Info Usaha</b>", tbl_cell_bold),
             Paragraph("Tarik Unit Usaha dari <b>Modul 2</b>", tbl_cell),
-            Paragraph("<code>GET /api/m2/v1/business-units</code><br/>(Kontrak K-01)", tbl_cell),
+            Paragraph("<code>GET https://pplmodul2-production.up.railway.app/api/v1/unit-usaha</code>", tbl_cell),
             Paragraph("Render opsi ke dropdown. Jika Modul 2 belum aktif, gunakan data fallback 'Produk' & 'Jasa'.", tbl_cell)
         ],
         [
             Paragraph("<b>Step 2-4: Submit</b>", tbl_cell_bold),
             Paragraph("Kirim Form & Berkas ke <b>Modul 3</b>", tbl_cell),
             Paragraph("<code>POST /api/m3/v1/partners/</code><br/>Content-Type: multipart/form-data", tbl_cell),
-            Paragraph("Kirim data usaha, NIK, Foto KTP, Foto Selfie Pegang KTP, Email, Password. Tangkap kode <code>partner_id</code>.", tbl_cell)
+            Paragraph("Kirim data usaha, NIK, Foto KTP, Foto Selfie Pegang KTP, Email, Password. Tangkap <code>id</code> partner.", tbl_cell)
         ],
         [
             Paragraph("<b>Halaman Status</b>", tbl_cell_bold),
             Paragraph("Cek Status ke <b>Modul 3</b>", tbl_cell),
-            Paragraph("<code>GET /api/m3/v1/partners/{partner_id}/</code>", tbl_cell),
+            Paragraph("API cek status pakai email usaha (T37, Sprint 2)", tbl_cell),
             Paragraph("Jika Pending: Kunci back.<br/>Jika Ditolak: Render alasan tolak permanen + tombol Daftar Ulang.<br/>Jika Terverifikasi: Tampilkan tombol Login M1.", tbl_cell)
         ],
         [
             Paragraph("<b>Login Mitra</b>", tbl_cell_bold),
             Paragraph("Redirect Pengguna ke <b>Modul 1</b>", tbl_cell),
             Paragraph("URL Halaman Login M1 (<code>/login</code>)", tbl_cell),
-            Paragraph("Partner masuk menggunakan Email dan Password yang telah diinput pada formulir pendaftaran.", tbl_cell)
+            Paragraph("Partner masuk menggunakan Email dan Password yang telah diinput pada formulir pendaftaran. Akunnya dibuat otomatis oleh M3 lewat POST /api/m1/v1/users saat disetujui (bagian 6).", tbl_cell)
         ]
     ]
     t_api = Table(api_matrix, colWidths=[85, 120, 140, 178])
@@ -488,6 +488,7 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
 
     # SECTION 4: DAFTAR LENGKAP TASK SPRINT 1 (US1 & US3)
     story.append(Paragraph("4. Daftar Lengkap Task Sprint 1 (M3-US1 & M3-US3 — 26 Task)", h1_style))
+    story.append(Paragraph("<i>Catatan revisi 5 Desember 2026: tabel ini adalah catatan Sprint 1. Kode PRT dan hashing <code>make_password</code> yang disebut di sini diganti di Sprint 2 (id partner dan password terenkripsi sementara, lihat bagian 6).</i>", body_style))
     story.append(Paragraph("4.1 User Story M3-US1: Pendaftaran Calon Partner Mandiri (18 Sub-Issues / Tasks)", sub_h2_style))
 
     sprint1_us1_tasks = [
@@ -564,31 +565,31 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
             Paragraph("Menyusun dokumentasi lengkap API Modul 3: spesifikasi OpenAPI 3.0 (`openapi_modul3.yaml`), Postman Collection v2.1, PDF panduan integrasi, dan README terstruktur untuk tim antarmodul.", tbl_cell)
         ],
 
-        # Frontend (Melda)
+        # Frontend (Trimeldawani)
         [
-            Paragraph("<b>T6</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
+            Paragraph("<b>T6</b><br/><font color='#7C3AED'>Frontend (Trimeldawani)</font>", tbl_cell_bold),
             Paragraph("Slicing halaman & Form Pendaftaran Frontend", tbl_cell_bold),
             Paragraph("Slicing kode HTML/CSS awal untuk antarmuka formulir pendaftaran calon partner berdasarkan desain Figma.", tbl_cell)
         ],
         [
-            Paragraph("<b>T6.1</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
+            Paragraph("<b>T6.1</b><br/><font color='#7C3AED'>Frontend (Trimeldawani)</font>", tbl_cell_bold),
             Paragraph("Slicing Landing Page Pendaftaran Partner (UI-01 Landing Partner)", tbl_cell_bold),
             Paragraph("Membangun antarmuka landing page resmi di Modul 3 (`UI-01 Landing Partner`) dengan tombol ajakan CTA 'Daftar Sekarang' yang mengarahkan partner ke form pendaftaran.", tbl_cell)
         ],
         [
-            Paragraph("<b>T6.2</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
+            Paragraph("<b>T6.2</b><br/><font color='#7C3AED'>Frontend (Trimeldawani)</font>", tbl_cell_bold),
             Paragraph("Slicing Form Stepper: Info Usaha (untuk kategori unit usaha ambil dari dummy M2), Dokumen, Akun & Konfirmasi", tbl_cell_bold),
             Paragraph("Membangun stepper 4 tahap: Step 1 Info Usaha (kategori dari dummy API M2), Step 2 Unggah Dokumen (Foto KTP & Selfie KTP), Step 3 Akun Aplikasi (Email & Password), Step 4 Konfirmasi & submit multipart.", tbl_cell)
         ],
 
-        # QA / Testing (Atha)
+        # QA / Testing (Athailah)
         [
-            Paragraph("<b>T7</b><br/><font color='#DC2626'>Testing (Atha)</font>", tbl_cell_bold),
+            Paragraph("<b>T7</b><br/><font color='#DC2626'>Testing (Athailah)</font>", tbl_cell_bold),
             Paragraph("Pengujian fungsional seluruh AC M3-US1 & code review", tbl_cell_bold),
             Paragraph("Menjalankan pengujian fungsional komprehensif terhadap seluruh Acceptance Criteria awal M3-US1 serta melakukan code review pada pull request tim.", tbl_cell)
         ],
         [
-            Paragraph("<b>T7.1</b><br/><font color='#DC2626'>Testing (Atha)</font>", tbl_cell_bold),
+            Paragraph("<b>T7.1</b><br/><font color='#DC2626'>Testing (Athailah)</font>", tbl_cell_bold),
             Paragraph("Automated Testing Registrasi: Foto KTP, Selfie Pegang KTP & Akun Aplikasi", tbl_cell_bold),
             Paragraph("Menulis test suite otomatis DRF untuk menguji alur registrasi baru: upload 2 berkas foto dokumen, validasi NIK 16 digit, pembuatan akun password, auto-generate kode `PRT-...`, dan status `pending`.", tbl_cell)
         ]
@@ -647,21 +648,21 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
             Paragraph("Mengimplementasikan logika respons serializer backend: menyertakan kolom `alasan_penolakan` pada payload JSON ketika status registrasi partner adalah `ditolak`.", tbl_cell)
         ],
 
-        # Frontend (Melda)
+        # Frontend (Trimeldawani)
         [
-            Paragraph("<b>T12</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
+            Paragraph("<b>T12</b><br/><font color='#7C3AED'>Frontend (Trimeldawani)</font>", tbl_cell_bold),
             Paragraph("Slicing Halaman Status Partner Frontend & integrasi API", tbl_cell_bold),
             Paragraph("Slicing antarmuka web halaman pengecekan status partner dan menghubungkannya dengan pemanggilan endpoint API status backend.", tbl_cell)
         ],
         [
-            Paragraph("<b>T12.1</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
+            Paragraph("<b>T12.1</b><br/><font color='#7C3AED'>Frontend (Trimeldawani)</font>", tbl_cell_bold),
             Paragraph("Slicing Halaman Status: Kunci Navigasi Pending, Link Login dari M1 & Tombol Daftar Ulang", tbl_cell_bold),
             Paragraph("Slicing logika UI: navigasi dikunci saat `pending`, tombol redirect login ke M1 saat `terverifikasi`, serta box alasan penolakan permanen dan tombol 'Coba Mendaftar Lagi' saat `ditolak`.", tbl_cell)
         ],
 
-        # QA / Testing (Atha)
+        # QA / Testing (Athailah)
         [
-            Paragraph("<b>T13</b><br/><font color='#DC2626'>Testing (Atha)</font>", tbl_cell_bold),
+            Paragraph("<b>T13</b><br/><font color='#DC2626'>Testing (Athailah)</font>", tbl_cell_bold),
             Paragraph("Pengujian fungsional AC M3-US3 & code review akhir Sprint 1", tbl_cell_bold),
             Paragraph("Pengujian fungsional komprehensif seluruh AC M3-US3 (validasi navigasi pending terkunci, tautan login M1 saat approved, dan alasan penolakan saat ditolak) serta code review akhir Sprint 1.", tbl_cell)
         ]
@@ -680,95 +681,131 @@ def build_master_pdf(filename="flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf")
     story.append(t_s1_us3)
     story.append(Spacer(1, 6))
 
-    # SECTION 5: TASK SPRINT 2 (US2 & US4)
-    story.append(Paragraph("5. Daftar Task Sprint 2 (M3-US2: Verifikasi & M3-US4: Penangguhan — 12 Task)", h1_style))
+    # SECTION 5: TASK SPRINT 2 (disusun ulang 7 Desember 2026), struktur sama dengan tabel Sprint 1
+    import json, re
+    from xml.sax.saxutils import escape
+    tasks_path = os.path.join(os.path.dirname(os.path.abspath(filename)), "diagram_sprint2", "tasks_sprint2.json")
+    tasks = json.load(open(tasks_path, encoding="utf-8"))
+    usac = json.load(open(os.path.join(os.path.dirname(tasks_path), "us_ac_sprint2.json"), encoding="utf-8"))
 
-    sprint2_tasks = [
-        [Paragraph("Kode & Role", tbl_header), Paragraph("Judul Task Linear", tbl_header), Paragraph("Deskripsi & Kriteria Selesai (DoD)", tbl_header)],
-        
-        # Desain (Milda)
-        [
-            Paragraph("<b>T14</b><br/><font color='#DB2777'>Desain (Milda)</font>", tbl_cell_bold),
-            Paragraph("Desain Figma Dashboard Verifikasi Superadmin (Pratinjau KTP & Selfie)", tbl_cell_bold),
-            Paragraph("Merancang tabel antrean partner pending, modal pratinjau berkas Foto KTP dan Foto Selfie Pegang KTP, tombol Approve, dan modal penolakan (Reject wajib isi alasan).", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T15</b><br/><font color='#DB2777'>Desain (Milda)</font>", tbl_cell_bold),
-            Paragraph("Desain Figma Manajemen Toko & Penangguhan Partner (M3-US4)", tbl_cell_bold),
-            Paragraph("Merancang antarmuka pengelolaan partner terverifikasi, modal input alasan suspend, tombol re-aktivasi toko, dan halaman peringatan toko ditangguhkan.", tbl_cell)
-        ],
+    def blok_story(kode):
+        u = usac[kode]
+        story.append(Paragraph(f"<b>User story:</b> {escape(u['cerita'])}", body_style))
+        n = u["ac_studi_kasus"]
+        story.append(Paragraph(f"<b>Acceptance criteria</b> (AC-1–{n} dari studi kasus):", body_style))
+        story.append(Paragraph("<br/>".join(f"<b>AC-{i}.</b> {escape(a)}" for i, a in enumerate(u["ac"][:n], 1)), body_style))
+        story.append(Paragraph(f"<b>{escape(u['label_tambahan'])}:</b>", body_style))
+        story.append(Paragraph("<br/>".join(f"<b>AC-{i}.</b> {escape(a)}" for i, a in enumerate(u["ac"][n:], n + 1)), body_style))
+        story.append(Spacer(1, 4))
 
-        # Database (Akbar)
-        [
-            Paragraph("<b>T16</b><br/><font color='#D97706'>Database (Akbar)</font>", tbl_cell_bold),
-            Paragraph("Trigger Otomatis Pencatatan Audit Perubahan Status ke `partner_status_logs`", tbl_cell_bold),
-            Paragraph("Membangun servis model Django yang otomatis mencatat log setiap kali status berubah (admin_id, status lama, status baru, aksi APPROVE/REJECT/SUSPEND/ACTIVATE, alasan).", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T17</b><br/><font color='#D97706'>Database (Akbar)</font>", tbl_cell_bold),
-            Paragraph("Seeding Fixtures Data Partner Multi-Status untuk Pengujian", tbl_cell_bold),
-            Paragraph("Menyediakan file fixture JSON berisi sampel data partner dalam berbagai status (`pending`, `terverifikasi`, `ditolak`, `ditangguhkan`) untuk keperluan testing lokal FE & QA.", tbl_cell)
-        ],
+    def md(t):
+        t = escape(t)
+        t = re.sub(r"`([^`]+)`", r"<font face='Courier'>\1</font>", t)
+        t = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
+        return t.replace("\n", "<br/>")
 
-        # Backend (Hary)
-        [
-            Paragraph("<b>T18</b><br/><font color='#2563EB'>Backend (Hary)</font>", tbl_cell_bold),
-            Paragraph("API List Antrean Partner Admin `GET /api/m3/v1/admin/partners/`", tbl_cell_bold),
-            Paragraph("Menyediakan endpoint daftar partner untuk Superadmin dengan filter status (`pending`, `terverifikasi`, `ditolak`), pagination, dan URL berkas Foto KTP & Selfie KTP.", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T19</b><br/><font color='#2563EB'>Backend (Hary)</font>", tbl_cell_bold),
-            Paragraph("API Approve (Sinkronisasi Akun ke M1) & API Reject (Wajib Alasan)", tbl_cell_bold),
-            Paragraph("Endpoint POST `.../approve/`: ubah status ke `terverifikasi`, picu aktivasi akun di Modul 1 via API M1. Endpoint POST `.../reject/`: wajib `alasan_penolakan`, status -> `ditolak`. Catat log.", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T20</b><br/><font color='#2563EB'>Backend (Hary)</font>", tbl_cell_bold),
-            Paragraph("API Penangguhan & Pengaktifan Kembali (`suspend/` & `activate/`)", tbl_cell_bold),
-            Paragraph("Endpoint POST `.../suspend/`: wajib `alasan_penangguhan`, status -> `ditangguhkan`. Endpoint POST `.../activate/`: status kembali `terverifikasi`. Catat log audit.", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T21</b><br/><font color='#2563EB'>Backend (Hary)</font>", tbl_cell_bold),
-            Paragraph("API Kontrak K-03 Ringkasan Dashboard Eksekutif untuk Modul 2", tbl_cell_bold),
-            Paragraph("Endpoint `GET /api/m3/v1/dashboard-summary` mengembalikan agregat data: total partner, terverifikasi, pending, ditangguhkan, dan distribusi kategori (`Produk` vs `Jasa`).", tbl_cell)
-        ],
+    warna = {"Analis": "#DB2777", "Dokumen": "#DB2777", "Desain": "#DB2777", "Database": "#D97706", "Backend": "#2563EB", "Frontend": "#7C3AED", "Testing": "#DC2626"}
 
-        # Frontend (Melda)
-        [
-            Paragraph("<b>T22</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
-            Paragraph("Slicing & Integrasi Dashboard Verifikasi Superadmin (Pratinjau KTP & Selfie)", tbl_cell_bold),
-            Paragraph("Membangun antarmuka tabel antrean pendaftar, modal pratinjau dokumen (Foto KTP dan Foto Orang Memegang KTP), tombol Approve, dan modal penolakan ber-alasan.", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T23</b><br/><font color='#7C3AED'>Frontend (Melda)</font>", tbl_cell_bold),
-            Paragraph("Slicing & Integrasi Pengelolaan Toko Partner Terverifikasi & Suspend", tbl_cell_bold),
-            Paragraph("Membangun antarmuka pengelolaan partner aktif, modal input alasan penangguhan toko (Suspend), dan tombol Aktifkan Kembali terintegrasi ke API backend.", tbl_cell)
-        ],
+    def tabel_sprint2(group_codes):
+        rows = [[Paragraph("Kode & Role", tbl_header), Paragraph("Judul Task Linear", tbl_header), Paragraph("Deskripsi & Kriteria Selesai (DoD)", tbl_header)]]
+        for t in [x for x in tasks if x["group"] in group_codes]:
+            peran = t["layer"]
+            rujukan = f"<br/><i>Story/AC: {md(t['story'])}</i>" if t["story"] else f"<br/><i>Tautan: {md(t['link'])}</i>"
+            rows.append([
+                Paragraph(f"<b>{t['code']}</b><br/><font color='{warna[peran]}'>{peran} ({t['pic']})</font><br/>{t['jam']} jam", tbl_cell_bold),
+                Paragraph(md(t["title"]), tbl_cell_bold),
+                Paragraph(md(t["desc"]) + rujukan, tbl_cell),
+            ])
+        tb = Table(rows, colWidths=[85, 180, 258], repeatRows=1)
+        tb.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1E3A8A')),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
+            ('TOPPADDING', (0, 0), (-1, -1), 1.3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1.3),
+        ]))
+        story.append(tb)
+        story.append(Spacer(1, 4))
 
-        # QA (Atha)
-        [
-            Paragraph("<b>T24</b><br/><font color='#DC2626'>Testing (Atha)</font>", tbl_cell_bold),
-            Paragraph("Automated Test Suite M3-US2: Verifikasi Approval & Rejection", tbl_cell_bold),
-            Paragraph("Menulis acceptance test: validasi transisi status pending -> terverifikasi, penolakan tanpa alasan wajib gagal (422), dan verifikasi pencatatan audit di `partner_status_logs`.", tbl_cell)
-        ],
-        [
-            Paragraph("<b>T25</b><br/><font color='#DC2626'>Testing (Atha)</font>", tbl_cell_bold),
-            Paragraph("Automated Test Suite M3-US4: Penangguhan, Re-aktivasi & Filter K-06 Modul 5", tbl_cell_bold),
-            Paragraph("Menulis test suite: validasi penangguhan wajib alasan, re-aktivasi sukses, dan verifikasi ketat bahwa toko berstatus `ditangguhkan` **tidak muncul** pada API publik Modul 5.", tbl_cell)
-        ]
-    ]
+    total_jam = sum(t["jam"] for t in tasks)
+    sub_h2_split = ParagraphStyle('SubHeader2Split', parent=sub_h2_style, keepWithNext=False)
+    story.append(PageBreak())
+    story.append(Paragraph(f"5. Daftar Lengkap Task Sprint 2 (M3-US2, M3-US4 & Tindakan Retro — {len(tasks)} Task, {total_jam} dari 120 Jam)", h1_style))
+    story.append(Paragraph(
+        "Daftar ini disusun ulang 7 Desember 2026 (M3-US5 dihapus karena profil partner sudah ada di M1 /profile) dan sama dengan Rencana Task Sprint 2 (sumber data: <font face='Courier'>diagram_sprint2/tasks_sprint2.json</font>). "
+        "Kapasitas: 5 anggota × 7,5 jam × 4 minggu × 80% = 120 jam. Rincian teknis integrasi ada di PANDUAN-INTEGRASI-M3.md.", body_style))
+    def jumlah(g):
+        return len([t for t in tasks if t["group"] in g])
+    g1, g2, g4 = ("US2",), ("US4",), ("RETRO_BUG", "RETRO_PRODUK", "RETRO_TEST")
+    story.append(Paragraph(f"5.1 User Story M3-US2: Verifikasi Pendaftaran Partner ({jumlah(g1)} Tasks)", sub_h2_split))
+    blok_story("M3-US2")
+    tabel_sprint2(g1)
+    story.append(Paragraph(f"5.2 User Story M3-US4: Penangguhan, Banding, dan Pengaktifan Kembali ({jumlah(g2)} Tasks)", sub_h2_split))
+    blok_story("M3-US4")
+    tabel_sprint2(g2)
+    story.append(Paragraph(f"5.3 Tindakan Sprint Retrospective Sprint 1 ({jumlah(g4)} Tasks)", sub_h2_split))
+    story.append(Paragraph("AC M3-US1 dan M3-US3 yang dipakai untuk tindakan retro (sudah ditulis di Dokumen Teknis, disamakan lewat T40):", body_style))
+    story.append(Paragraph("<b>M3-US1: Pendaftaran Partner</b>", body_style))
+    blok_story("M3-US1")
+    story.append(Paragraph("<b>M3-US3: Melihat Status Pendaftaran</b>", body_style))
+    blok_story("M3-US3")
+    tabel_sprint2(g4)
 
-    t_s2 = Table(sprint2_tasks, colWidths=[90, 175, 258])
-    t_s2.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F766E')),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F0FDFA')]),
-        ('TOPPADDING', (0, 0), (-1, -1), 1.3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 1.3),
-    ]))
-    story.append(t_s2)
-    story.append(Spacer(1, 6))
+    # SECTION 6: INTEGRASI SPRINT 2 & KEPUTUSAN
+    diag_dir = os.path.join(os.path.dirname(os.path.abspath(filename)), "diagram_sprint2")
+
+    def gambar(nama, judul, keterangan, max_h=640):
+        from PIL import Image as PILImage
+        path = os.path.join(diag_dir, nama)
+        w, h = PILImage.open(path).size
+        lebar = 523
+        tinggi = h * lebar / w
+        if tinggi > max_h:
+            tinggi = max_h
+            lebar = w * tinggi / h
+        story.append(KeepTogether([
+            Paragraph(judul, sub_h2_style),
+            Paragraph(keterangan, body_style),
+            Spacer(1, 3),
+            Image(path, width=lebar, height=tinggi),
+            Spacer(1, 6),
+        ]))
+
+    story.append(PageBreak())
+    story.append(Paragraph("6. Integrasi Sprint 2 dengan Modul Lain & Keputusan Tim (7 dan 12 Desember 2026)", h1_style))
+    story.append(Paragraph(
+        "<b>Keputusan tim:</b><br/>"
+        "• <b>M3-US5 dihapus.</b> Setelah akun dibuat, partner adalah pengguna M1 dan langsung punya halaman profil di M1 (<code>/profile</code>).<br/>"
+        "• <b>Admin M3 adalah akun khusus dari M1</b> (role admin M3) dengan menu Kelola Akses dan Kelola Partner. Backend M3 mengenali admin dari <code>role</code> di <code>/me</code>.<br/>"
+        "• <b>Permission mengikuti Kontrak Standar Penulisan Slug Hak Akses (RBAC) M1 v1.1</b>: format <code>partner.entitas.aksi</code> tanpa kode modul <code>m3.</code>, dan hanya memakai slug dari daftar kontrak. Lima permission admin M3: <code>partner.vendor.view</code>, <code>partner.vendor.approve</code>, <code>partner.vendor.reject</code>, <code>partner.vendor.suspend</code>, dan <code>partner.partnership.manage</code> (aktifkan kembali, banding, dan laporan pembeli). Partner tidak memerlukan permission khusus. Permission dibuat M1 lewat form Tambah hak akses, lalu M1 membuat peran Admin Modul 3. Status tetap <code>pending</code>, <code>terverifikasi</code>, <code>ditolak</code>, <code>ditangguhkan</code>. Event: <code>partner.approved</code>, <code>partner.suspended</code>, <code>partner.activated</code>.<br/>"
+        "• <b>Penangguhan berbasis status.</b> Admin wajib menulis alasan penangguhan. Akun M1 tidak diubah: partner tetap bisa login. M5 menyembunyikan toko lewat event. Halaman M4 ditutup layar penangguhan dari script <code>guard.js</code> buatan M3, yang memanggil <code>GET /api/m3/v1/partners/me/status</code>. M4 hanya memasang satu baris <code>&lt;script&gt;</code>, tanpa membuat tampilan, logika, atau penerima event.<br/>"
+        "• <b>Laporan pembeli.</b> M5 cukup memasang satu link “Laporkan Toko” di footer yang menuju halaman M3 <code>/m3/lapor</code>. Di halaman itu pembeli mencari dan memilih toko, lalu memilih kategori. Laporan masuk ke partner yang dipilih di M3, dan admin melihat jumlah serta rekapnya di Kelola Partner sebelum memutuskan menangguhkan atau mengabaikan. Laporan tidak menangguhkan otomatis, satu perangkat hanya bisa melapor toko yang sama sekali sehari, dan M5 tidak membuat formulir, script, atau endpoint.<br/>"
+        "• <b>User story dan AC-1–2 M3-US2 dan M3-US4 dari studi kasus tetap</b> (bagian 5.1 dan 5.2). AC baru ditambahkan di bawahnya sebagai AC-3 dan seterusnya, sama seperti M3-US1 di Sprint 1; misalnya M3-US4 AC-5 menambahkan syarat banding sebelum Aktifkan Kembali. Disetujui PO lewat T14 paling lambat 9 Des.<br/>"
+        "• <b>Pengaktifan kembali hanya setelah banding.</b> Banding diajukan lewat layar penangguhan di M4 atau link di email (tanpa login). Admin menerima (Aktifkan Kembali) atau menolak dengan alasan. M3 mengirim 4 email: penangguhan, banding masuk, banding ditolak, diaktifkan kembali.<br/>"
+        "• <b>Akun partner dibuat otomatis lewat M1.</b> Saat admin menekan Setujui, server M3 meneruskan token admin M3 untuk memanggil <code>POST /api/m1/v1/users</code> (sudah ada di M1; M1 perlu mengizinkan role admin M3). Role <code>partner</code> sudah ada di M1, tetapi <code>POST /users</code> masih menolaknya dan mewajibkan division (diuji 5 Des), jadi M1 perlu mengubah validasi itu.<br/>"
+        "• <b>Password</b> memakai aturan M1, disimpan terenkripsi sementara sampai akun M1 dibuat, lalu dihapus. M1 sendiri yang menyimpannya sebagai bcrypt.<br/>"
+        "• <b>Kode PRT dihapus.</b> <code>id</code> partner di M3 = <code>partner_id</code> di M1, dipakai juga oleh M4, M5, dan event. Cek status memakai email usaha.<br/>"
+        "• <b>K-06, K-03, dan event mengikuti Panduan API Bersama v1.0</b>: nama field bahasa Inggris untuk data yang dilihat modul lain, aksi sebagai endpoint POST, event dicoba ulang 3 kali, dan uji kontrak lewat Postman.<br/>"
+        "• <b>Celah data pribadi ditutup lebih dulu (T37, minggu 1: 7–12 Des).</b> Endpoint publik hanya menampilkan partner <code>terverifikasi</code> tanpa NIK dan berkas, bucket berkas KTP/selfie dibuat privat (admin membuka lewat signed URL), dan halaman cek status M3 pindah ke cek pakai email (T38). T37 dan T38 di-merge bersamaan; modul lain tidak terdampak.<br/>"
+        f"Task disusun ulang dari awal menjadi {len(tasks)} task, {total_jam} dari 120 jam, sekitar 24 jam per anggota.", body_style))
+    story.append(Spacer(1, 4))
+    gambar("01_peta_integrasi.png", "6.1 Peta integrasi", "Arah panah menunjukkan siapa yang meminta ke siapa.")
+    gambar("02_alur_persetujuan_akun.png", "6.2 Alur pendaftaran sampai partner bisa login",
+           "Login semua pengguna ada di M1. M3 meneruskan token admin M3 yang sedang menyetujui untuk memanggil POST /api/m1/v1/users. Bagi admin dan partner semuanya otomatis.")
+    gambar("07_identitas_partner.png", "6.3 Satu nomor partner untuk semua modul",
+           "id partner di M3 disimpan M1 sebagai partner_id. M3 menyimpan id akun dari M1 sebagai m1_user_id.")
+    gambar("03_login_cek_token.png", "6.4 Login dari M1 dan pengecekan token",
+           "Halaman M3 membaca token dari auth_session, lalu API M3 mengecek token ke M1 lewat GET /me (di-cache 5 menit).")
+    gambar("04_status_partner.png", "6.5 Status partner", "Hanya empat status. Aksi (approve, reject, suspend, activate) adalah tombol admin; status adalah hasilnya. Akun M1 tidak diubah saat penangguhan; M5 menangkap status lewat event, dan guard.js di halaman M4 membacanya dari M3.")
+    gambar("09_alur_banding.png", "6.6 Penangguhan dan banding",
+           "Laporan pembeli dari link footer M5 menjadi bahan pertimbangan sebelum menangguhkan. Partner yang ditangguhkan tetap bisa login tetapi tidak bisa beraktivitas. Pengaktifan kembali hanya bisa setelah partner mengajukan banding lewat layar penangguhan di M4 atau link di email.", max_h=600)
+    gambar("05_event_tanpa_broker.png", "6.7 Event tanpa broker",
+           "Event = pemberitahuan otomatis bahwa sesuatu terjadi. Sesuai Panduan API Bersama bab 5, setiap penerima punya /events sendiri, jadi M3 mengirim langsung ke /events milik M5. M4 tidak menerima event.")
+    gambar("06_data_untuk_m2.png", "6.8 Hubungan dengan M2",
+           "M3 memakai daftar unit usaha dari M2. Dashboard M2 meminta jumlah partner per status dari M3 (K-03).")
+    gambar("08_jadwal_sprint2.png", "6.9 Jadwal Sprint 2", "Sprint 2 berjalan 7 Desember 2026 – 9 Januari 2027, hari kerja Senin–Sabtu, libur tanggal merah 24–25 Desember (28 hari kerja). Sprint Review dan Retrospective pada 9 Januari 2027.")
 
     doc.build(story, canvasmaker=NumberedCanvas)
     print(f"Master PDF resmi berhasil diperbarui: {filename}")
