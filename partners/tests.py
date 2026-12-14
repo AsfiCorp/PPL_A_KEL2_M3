@@ -569,8 +569,9 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         self.assertEqual(data['status'], 'pending')
         self.assertEqual(data['penanggung_jawab_nama'], "Budi Santoso")
         self.assertEqual(data['penanggung_jawab_nik'], "3201234567890001")
-        self.assertIn('partner_documents/ktp/', data['foto_ktp'])
-        self.assertIn('partner_documents/selfie/', data['foto_memegang_ktp'])
+        # Link berkas identitas tidak dikirim balik ke pendaftar
+        for field in ('foto_ktp', 'foto_memegang_ktp', 'ktp', 'foto_pemegang_ktp'):
+            self.assertNotIn(field, data)
 
         # Pastikan password dan password_hash tidak bocor pada response JSON
         self.assertNotIn('password', data)
@@ -584,6 +585,9 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         # Password disimpan terenkripsi (bukan hash) sampai akun M1 dibuat (T22)
         from partners.passwords import decrypt_password
         self.assertEqual(decrypt_password(partner.password_encrypted), "PasswordAman123!")
+        # Berkas tersimpan dengan nama acak di folder yang benar
+        self.assertRegex(partner.foto_ktp.name, r'^partner_documents/ktp/[0-9a-f]{32}\.(png|jpg|jpeg)$')
+        self.assertRegex(partner.foto_memegang_ktp.name, r'^partner_documents/selfie/[0-9a-f]{32}\.(png|jpg|jpeg)$')
 
     def test_lookup_status_by_partner_id_string(self):
         """
