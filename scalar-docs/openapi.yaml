@@ -92,7 +92,7 @@ components:
       type: apiKey
       in: header
       name: X-Service-Key
-      description: Kunci modul untuk panggilan antarmodul tanpa pengguna, misalnya M2 ke K-03 atau M3 mengirim event ke M5.
+      description: Kunci modul untuk panggilan antarmodul tanpa pengguna, misalnya M3 mengirim event ke M5.
 
   parameters:
     PartnerId:
@@ -1864,10 +1864,9 @@ paths:
       summary: Jumlah partner per status (K-03)
       description: |
         Format mengikuti `GET /api/m4/v1/dashboard-summary` milik M4. Semua parameter opsional. `from` dan `to` menyaring tanggal `created_at` (WIB), keduanya inklusif. Tanpa data, semua angka bernilai 0.
-        Bisa dipanggil dengan token M1 (pengguna mana pun yang login) atau dengan `X-Service-Key` milik M2. Kunci M2 disimpan M3 di env `M2_SERVICE_KEY`; selama kosong, panggilan dengan `X-Service-Key` dijawab 401. Dikerjakan di T24.
+        Dipanggil dengan token M1 (pengguna mana pun yang login). Hanya berisi angka, tanpa data pribadi. Dikerjakan di T24.
       security:
         - bearerAuth: []
-        - serviceKey: []
       parameters:
         - name: from
           in: query
