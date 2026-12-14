@@ -14,6 +14,9 @@ Semua endpoint di sini hanya untuk admin M3 (login M1 + role admin M3, lihat T21
     POST /api/m3/v1/admin/appeals/{id}/reject            tolak banding (alasan wajib)
     GET  /api/m3/v1/admin/reports                        daftar laporan pembeli
 
+Setelah approve, suspend, dan activate, M3 mengirim event `partner.approved`,
+`partner.suspended`, atau `partner.activated` ke M5 (lihat events.py).
+
 Saat approve, akun partner dibuat di M1 lewat `POST /api/m1/v1/users` memakai
 X-Service-Key milik M3 (lihat m1_client.create_user). Kalau M1 gagal, status tetap `terverifikasi`
 dan `m1_user_id` kosong ("menunggu akun M1"); admin menekan Coba Lagi.
@@ -27,7 +30,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 from rest_framework import status as http
 from rest_framework.response import Response
 
-from . import emails, m1_client
+from . import emails, events, m1_client
 from .authentication import M3AdminAPIView, success
 from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 from .passwords import PasswordDecryptError, decrypt_password
@@ -399,7 +402,9 @@ class AdminPartnerApproveView(_AdminPartnerActionView):
     success_message = MSG_APPROVED
 
     def after_commit(self, request, partner):
-        return {"m1_account": ensure_m1_account(partner, request.auth)}
+        m1_account = ensure_m1_account(partner, request.auth)
+        events.publish(events.PARTNER_APPROVED, partner)  # setelah akun M1, supaya user_id terisi
+        return {"m1_account": m1_account}
 
 
 class AdminPartnerRejectView(_AdminPartnerActionView):
@@ -473,6 +478,7 @@ class AdminPartnerSuspendView(_AdminPartnerActionView):
     def after_commit(self, request, partner):
         log = current_suspension_log(partner)
         sent = emails.send_suspension_email(partner, appeal_url(request, partner, log))
+        events.publish(events.PARTNER_SUSPENDED, partner)
         return {"email_terkirim": sent}
 
 
@@ -504,7 +510,9 @@ class AdminPartnerActivateView(_AdminPartnerActionView):
         self.appeal.save(update_fields=["status", "admin_id", "updated_at"])
 
     def after_commit(self, request, partner):
-        return {"email_terkirim": emails.send_activated_email(partner)}
+        sent = emails.send_activated_email(partner)
+        events.publish(events.PARTNER_ACTIVATED, partner)
+        return {"email_terkirim": sent}
 
 
 class AdminPartnerEmailView(M3AdminAPIView):
