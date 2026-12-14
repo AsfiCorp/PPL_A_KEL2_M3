@@ -1,0 +1,33 @@
+name: Kirim Ulang Event M5
+
+# Memanggil endpoint M3 yang mengirim ulang event ke M5 yang jadwalnya sudah lewat
+# (jeda 1, 5, dan 30 menit, lihat partners/events.py). Jadwal GitHub bisa terlambat
+# beberapa menit saat antrean ramai, jadi jeda sebenarnya bisa sedikit lebih lama.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: kirim-ulang-event
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Kirim ulang event tertunda
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Panggil endpoint kirim ulang M3
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          RETRY_URL: https://araya-business-hub-m3.vercel.app/api/m3/v1/internal/events/retry
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Secret CRON_SECRET belum diisi di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          curl --fail-with-body -sS --max-time 120 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$RETRY_URL"
+          echo
