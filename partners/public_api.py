@@ -9,6 +9,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db.models import Q
+from django.conf import settings
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -73,6 +74,11 @@ class PublicPartnerSerializer(serializers.ModelSerializer):
         if not obj.profil_usaha:
             return None
         try:
+            signer = getattr(obj.profil_usaha.storage, "signed_url", None)
+            if signer is not None:
+                signed = signer(obj.profil_usaha.name, expires_in=settings.LOGO_URL_SECONDS)
+                if signed:
+                    return signed
             return obj.profil_usaha.url
         except Exception:
             return None

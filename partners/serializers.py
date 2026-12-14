@@ -115,8 +115,14 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+    # Berkas identitas tidak pernah dikirim balik dalam respons. Hanya admin M3
+    # yang boleh melihatnya, lewat signed URL di API admin.
+    IDENTITY_FILE_FIELDS = ('ktp', 'foto_pemegang_ktp', 'foto_ktp', 'foto_memegang_ktp')
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        for field in self.IDENTITY_FILE_FIELDS:
+            data.pop(field, None)
         if instance.status == Partner.StatusPendaftaran.DITOLAK:
             reason = instance.alasan_penolakan or 'Pendaftaran ditolak oleh administrator.'
             data['alasan_penolakan'] = reason
