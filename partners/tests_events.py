@@ -161,7 +161,7 @@ class RetryScheduleTest(TestCase):
             self.assertIsNone(events.publish(events.PARTNER_SUSPENDED, self.partner))
 
 
-@override_settings(M3_SERVICE_KEY="kunci-uji", M5_BASE_URL=M5 + "/")
+@override_settings(M3_SERVICE_KEY="kunci-uji", M3_EVENT_SERVICE_KEY="", M5_BASE_URL=M5 + "/")
 class PostToM5Test(TestCase):
     def envelope(self):
         return {"event_id": "e1", "event_type": "partner.approved", "payload": {"partner_id": 1}}
@@ -178,6 +178,22 @@ class PostToM5Test(TestCase):
         self.assertEqual(req.get_header("Content-type"), "application/json")
         self.assertEqual(json.loads(req.data), self.envelope())
         self.assertEqual(urlopen.call_args.kwargs["timeout"], 5)
+
+    @override_settings(M3_EVENT_SERVICE_KEY="kunci-khusus-m5")
+    def test_kunci_khusus_m5_diutamakan(self):
+        res = mock.MagicMock(status=202)
+        res.__enter__.return_value = res
+        with mock.patch("urllib.request.urlopen", return_value=res) as urlopen:
+            self.assertIsNone(events._post(self.envelope()))
+        self.assertEqual(urlopen.call_args.args[0].get_header("X-service-key"), "kunci-khusus-m5")
+
+    @override_settings(M3_EVENT_SERVICE_KEY="", M3_SERVICE_KEY="")
+    def test_kedua_kunci_kosong_tidak_dikirim(self):
+        self.assertFalse(events._configured())
+
+    @override_settings(M3_EVENT_SERVICE_KEY="kunci-khusus-m5", M3_SERVICE_KEY="")
+    def test_cukup_kunci_khusus_m5(self):
+        self.assertTrue(events._configured())
 
     def test_galat_http_dan_jaringan(self):
         err = urllib.error.HTTPError("u", 401, "x", {}, None)

@@ -1,7 +1,9 @@
 """Event M3 ke Modul 5 (T24).
 
 M3 mengirim `partner.approved`, `partner.suspended`, dan `partner.activated` ke
-`POST {M5_BASE_URL}/api/m5/v1/events` dengan header `X-Service-Key` milik M3.
+`POST {M5_BASE_URL}/api/m5/v1/events` dengan header `X-Service-Key` berisi M3_EVENT_SERVICE_KEY,
+kunci khusus event ke M5 (dibuat M3, nilainya diberikan ke M5 lewat jalur pribadi).
+Kalau M3_EVENT_SERVICE_KEY kosong, M3_SERVICE_KEY dipakai sebagai cadangan.
 Envelope mengikuti Panduan API Bersama bab 5.
 
 Alur:
@@ -38,8 +40,13 @@ PARTNER_SUSPENDED = "partner.suspended"
 PARTNER_ACTIVATED = "partner.activated"
 
 
+def _service_key():
+    """Kunci X-Service-Key untuk M5. Kunci khusus M5 dipakai supaya kunci M3 ke M1 tidak dibagikan."""
+    return settings.M3_EVENT_SERVICE_KEY or settings.M3_SERVICE_KEY
+
+
 def _configured():
-    return bool(settings.M5_BASE_URL and settings.M3_SERVICE_KEY)
+    return bool(settings.M5_BASE_URL and _service_key())
 
 
 def build_envelope(event_id, event_type, partner):
@@ -71,7 +78,7 @@ def _post(envelope):
         headers={
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "X-Service-Key": settings.M3_SERVICE_KEY,
+            "X-Service-Key": _service_key(),
         },
     )
     try:
@@ -93,7 +100,7 @@ def deliver(row):
     event tetap terjadwal ulang kalau proses mati di tengah jalan.
     """
     if not _configured():
-        logger.info("Event %s belum dikirim: M5_BASE_URL atau M3_SERVICE_KEY kosong", row.event_id)
+        logger.info("Event %s belum dikirim: M5_BASE_URL atau M3_EVENT_SERVICE_KEY kosong", row.event_id)
         return False
 
     now = timezone.now()

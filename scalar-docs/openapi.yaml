@@ -92,7 +92,7 @@ components:
       type: apiKey
       in: header
       name: X-Service-Key
-      description: Kunci modul untuk panggilan antarmodul tanpa pengguna, misalnya M3 mengirim event ke M5.
+      description: Kunci modul untuk panggilan antarmodul tanpa pengguna. Event dari M3 ke M5 memakai kunci khusus event M5 yang dibuat M3 dan nilainya diberikan ke M5 lewat jalur pribadi.
 
   parameters:
     PartnerId:
