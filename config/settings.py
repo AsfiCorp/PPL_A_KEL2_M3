@@ -215,8 +215,11 @@ M3_PARTNER_DIVISION = os.environ.get('M3_PARTNER_DIVISION', '')  # dikirim hanya
 # Kunci X-Service-Key dari pengelola M1 untuk POST /users role partner (T22).
 # Wajib diisi di Vercel, jangan di-commit. Kosong = memakai token admin yang login.
 M3_SERVICE_KEY = os.environ.get('M3_SERVICE_KEY', '')
-# Event ke Modul 5 (T24): POST {M5_BASE_URL}/api/m5/v1/events dengan X-Service-Key = M3_SERVICE_KEY.
+# Event ke Modul 5 (T24): POST {M5_BASE_URL}/api/m5/v1/events dengan X-Service-Key = M3_EVENT_SERVICE_KEY.
 M5_BASE_URL = os.environ.get('M5_BASE_URL', 'https://servicem5be.vercel.app')
+# Kunci khusus event ke M5, dibuat M3 dan diberikan ke M5. Jangan di-commit.
+# Kosong = memakai M3_SERVICE_KEY sebagai cadangan.
+M3_EVENT_SERVICE_KEY = os.environ.get('M3_EVENT_SERVICE_KEY', '')
 # Pelindung endpoint pengiriman ulang event (/api/m3/v1/internal/events/retry). Jangan di-commit.
 CRON_SECRET = os.environ.get('CRON_SECRET', '')
 # Kunci Fernet untuk password_encrypted (T22). Wajib diisi di Vercel, jangan di-commit.
