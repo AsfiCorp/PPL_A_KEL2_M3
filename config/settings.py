@@ -220,6 +220,8 @@ M3_PASSWORD_KEY = os.environ.get('M3_PASSWORD_KEY', '')
 # Signed URL berkas KTP dan selfie dari bucket privat (T22, T36). Jangan di-commit.
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
 SIGNED_URL_SECONDS = int(os.environ.get('SIGNED_URL_SECONDS', '600'))
+# Link logo usaha di katalog K-06 (bukan data pribadi) boleh berumur lebih panjang.
+LOGO_URL_SECONDS = int(os.environ.get('LOGO_URL_SECONDS', '86400'))
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

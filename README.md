@@ -243,4 +243,4 @@ cd PPL_A_KEL2_M3
 * [Dokumentasi API (Scalar)](https://araya-m3-api-docs.vercel.app): semua endpoint, contoh request dan response, kode error.
 * `flow/Panduan_Resmi_Alur_dan_Roadmap_Modul_3.pdf`: panduan alur dan roadmap Modul 3.
 * `docs/QA_REPORT_M3_US1.md`, `docs/QA_REPORT_M3_T7_1.md`: laporan pengujian Sprint 1.
-* `supabase/`: urutan skrip SQL Sprint 2 (tahap 1 sampai 3, semuanya sudah dijalankan di production).
+* `supabase/`: urutan skrip SQL Sprint 2. Tahap 1 sampai 3 sudah dijalankan di production. Tahap 4 (berkas identitas privat) dijalankan setelah kunci service role Supabase terisi.
