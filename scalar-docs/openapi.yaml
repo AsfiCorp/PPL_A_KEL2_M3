@@ -806,7 +806,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: Email usaha (`EMAIL_DUPLICATE`) atau NIK pemilik (`NIK_DUPLICATE`) sudah dipakai pendaftaran lain. Kalau keduanya sama, yang dikirim `EMAIL_DUPLICATE`.
+          description: Email usaha atau email akun (`EMAIL_DUPLICATE`), atau NIK pemilik (`NIK_DUPLICATE`), sudah dipakai pendaftaran lain. Kalau keduanya sama, yang dikirim `EMAIL_DUPLICATE`.
           content:
             application/json:
               schema:

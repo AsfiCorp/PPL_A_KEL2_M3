@@ -240,14 +240,14 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         if email:
             if Partner.objects.filter(email_usaha__iexact=email).exists():
                 raise serializers.ValidationError({
-                    'account_email': ['Email ini sudah digunakan.'],
+                    'account_email': ['Email sudah terdaftar.'],
                 })
             try:
                 from django.db import connection
                 if 'auth_user' in connection.introspection.table_names():
                     if User.objects.filter(email__iexact=email).exists():
                         raise serializers.ValidationError({
-                            'account_email': ['Email ini sudah digunakan.'],
+                            'account_email': ['Email sudah terdaftar.'],
                         })
             except serializers.ValidationError:
                 raise

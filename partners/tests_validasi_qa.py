@@ -3,6 +3,7 @@
 BUG-006: alasan penolakan, penangguhan, dan penolakan banding harus berupa keterangan
          yang jelas (minimal 10 karakter, ada huruf/angka, maksimal 500 karakter).
 BUG-003: pendaftar minimal berusia 17 tahun dan tanggal lahir tidak boleh di masa depan.
+DEF-001: email akun yang sudah dipakai dijawab sama seperti email usaha dobel (409).
 """
 from datetime import date
 
@@ -161,3 +162,31 @@ class RegistrasiUsiaTest(APITestCase):
     def test_dewasa_lolos(self):
         res = self.client.post(self.url, {**self.payload, "tanggal_lahir": "1995-04-12"}, format="json")
         self.assertEqual(res.status_code, 201)
+
+
+class EmailAkunDobelTest(APITestCase):
+    """DEF-001: email akun dobel -> 409 EMAIL_DUPLICATE 'Email sudah terdaftar.'"""
+
+    def setUp(self):
+        self.url = "/api/m3/v1/partners"
+        self.payload = {
+            "nama_usaha": "Kopi A", "kategori_usaha": "Produk", "deskripsi_usaha": "Kedai kopi",
+            "alamat_usaha": "Jl. A No. 1, Bandung", "nomor_telepon_usaha": "081234567890",
+            "email_usaha": "dobel@qa.test",
+        }
+        self.assertEqual(self.client.post(self.url, self.payload, format="json").status_code, 201)
+
+    def test_email_akun_dobel_409(self):
+        res = self.client.post(self.url, {
+            **self.payload, "nama_usaha": "Kopi C", "email_usaha": "lain@qa.test",
+            "account_email": "DOBEL@qa.test",
+        }, format="json")
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.data["error"]["code"], "EMAIL_DUPLICATE")
+        self.assertEqual(res.data["message"], "Email sudah terdaftar.")
+        self.assertEqual(res.data["error"]["fields"]["account_email"], "Email sudah terdaftar.")
+
+    def test_email_usaha_dobel_tetap_409(self):
+        res = self.client.post(self.url, {**self.payload, "nama_usaha": "Kopi B"}, format="json")
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.data["error"]["code"], "EMAIL_DUPLICATE")
