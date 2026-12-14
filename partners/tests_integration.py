@@ -3,7 +3,6 @@ M1 selalu di-mock."""
 from datetime import timedelta
 
 from django.core import mail
-from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -14,7 +13,6 @@ from .tests_suspension import ADMIN, SuspensionTestBase, token_from
 
 ME_STATUS = "/api/m3/v1/partners/me/status"
 SUMMARY = "/api/m3/v1/dashboard-summary"
-M2_KEY = "kunci-m2-untuk-test-minimal-32-byte-xx"
 
 DATA_PRIBADI = ("nik", "penanggung_jawab_nik", "tanggal_lahir", "ktp", "foto_pemegang_ktp",
                 "email_usaha", "nomor_telepon_usaha", "password_encrypted")
@@ -107,7 +105,6 @@ class MeStatusTest(SuspensionTestBase):
             self.assertIsNone(data["status_banding"])
 
 
-@override_settings(M2_SERVICE_KEY=M2_KEY)
 class DashboardSummaryTest(SuspensionTestBase):
     def setUp(self):
         super().setUp()
@@ -116,8 +113,6 @@ class DashboardSummaryTest(SuspensionTestBase):
         make_partner(3, status="terverifikasi", unit=1)
         make_partner(4, status="ditolak", unit=1)
         make_partner(5, status="ditangguhkan", unit=2)
-        self.m2 = APIClient()
-        self.m2.credentials(HTTP_X_SERVICE_KEY=M2_KEY)
 
     def test_dengan_token_m1(self):
         res = self.client.get(SUMMARY)
@@ -128,31 +123,24 @@ class DashboardSummaryTest(SuspensionTestBase):
 
     def test_token_partner_juga_boleh(self):
         self.get_me.return_value = ME_PARTNER
-        self.assertEqual(self.client.get(SUMMARY).status_code, 200)
-
-    def test_dengan_service_key_m2(self):
-        res = self.m2.get(SUMMARY + "/")
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()["data"]["total_partners"], 5)
-        self.get_me.assert_not_called()
-
-    def test_service_key_salah_401(self):
-        self.m2.credentials(HTTP_X_SERVICE_KEY="kunci-salah")
-        res = self.m2.get(SUMMARY)
-        self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["error"]["code"], "UNAUTHENTICATED")
-
-    @override_settings(M2_SERVICE_KEY="")
-    def test_service_key_belum_diatur_401(self):
-        self.assertEqual(self.m2.get(SUMMARY).status_code, 401)
+        self.assertEqual(self.client.get(SUMMARY + "/").status_code, 200)
 
     def test_tanpa_token_401(self):
         res = APIClient().get(SUMMARY)
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["error"]["code"], "UNAUTHENTICATED")
 
+    def test_service_key_tanpa_token_401(self):
+        client = APIClient()
+        client.credentials(HTTP_X_SERVICE_KEY="kunci-apa-saja")
+        self.assertEqual(client.get(SUMMARY).status_code, 401)
+
+    def test_m1_mati_503(self):
+        self.get_me.side_effect = M1Unavailable()
+        self.assertEqual(self.client.get(SUMMARY).status_code, 503)
+
     def test_filter_unit_usaha(self):
-        data = self.m2.get(SUMMARY, {"unit_usaha_id": 2}).json()["data"]
+        data = self.client.get(SUMMARY, {"unit_usaha_id": 2}).json()["data"]
         self.assertEqual(data, {"total_partners": 2, "total_pending": 1, "total_terverifikasi": 0,
                                 "total_ditolak": 0, "total_ditangguhkan": 1})
 
@@ -160,12 +148,12 @@ class DashboardSummaryTest(SuspensionTestBase):
         lama = timezone.now() - timedelta(days=40)
         Partner.objects.filter(nama_usaha__in=["Toko 1", "Toko 2"]).update(created_at=lama)
         hari_ini = timezone.localdate().isoformat()
-        data = self.m2.get(SUMMARY, {"from": hari_ini, "to": hari_ini}).json()["data"]
+        data = self.client.get(SUMMARY, {"from": hari_ini, "to": hari_ini}).json()["data"]
         self.assertEqual(data["total_partners"], 3)
         self.assertEqual(data["total_pending"], 0)
 
     def test_tanpa_data_semua_nol(self):
-        data = self.m2.get(SUMMARY, {"unit_usaha_id": 777}).json()["data"]
+        data = self.client.get(SUMMARY, {"unit_usaha_id": 777}).json()["data"]
         self.assertEqual(set(data.values()), {0})
 
     def test_parameter_tidak_valid_422(self):
@@ -173,7 +161,7 @@ class DashboardSummaryTest(SuspensionTestBase):
                               ({"to": "besok"}, "to"),
                               ({"from": "2026-12-31", "to": "2026-12-01"}, "from"),
                               ({"unit_usaha_id": "abc"}, "unit_usaha_id")):
-            res = self.m2.get(SUMMARY, params)
+            res = self.client.get(SUMMARY, params)
             self.assertEqual(res.status_code, 422, params)
             self.assertEqual(res.json()["error"]["code"], "VALIDATION_ERROR")
             self.assertIn(field, res.json()["error"]["fields"])

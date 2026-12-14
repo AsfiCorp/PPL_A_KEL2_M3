@@ -5,21 +5,13 @@
 
 Keduanya tidak mengirim NIK, berkas, atau data pribadi lain.
 """
-import hmac
 from datetime import date
 
-from django.conf import settings
 from django.db.models import Count
-from rest_framework import authentication, exceptions, permissions
 from rest_framework import status as http
 
 from .admin_api import MSG_NOT_FOUND, error_response, normalize_status
-from .authentication import (
-    MSG_UNAUTHENTICATED,
-    M1AuthAPIView,
-    M1TokenAuthentication,
-    success,
-)
+from .authentication import M1AuthAPIView, success
 from .models import Partner, PartnerAppeal
 from .suspension import current_suspension_log
 
@@ -79,37 +71,6 @@ class PartnerMeStatusView(M1AuthAPIView):
 # GET /dashboard-summary (K-03)
 # ---------------------------------------------------------------------------
 
-class ServiceCaller:
-    """Pemanggil antarmodul lewat X-Service-Key, tanpa pengguna."""
-
-    is_authenticated = True
-    partner_id = None
-
-    def __init__(self, module):
-        self.module = module
-
-    def __str__(self):
-        return f"Service({self.module})"
-
-
-class M2ServiceKeyAuthentication(authentication.BaseAuthentication):
-    """X-Service-Key milik M2. Tanpa header: lanjut ke token M1."""
-
-    header = "X-Service-Key"
-
-    def authenticate(self, request):
-        given = request.headers.get(self.header)
-        if not given:
-            return None
-        expected = getattr(settings, "M2_SERVICE_KEY", "")
-        if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
-            raise exceptions.AuthenticationFailed(MSG_UNAUTHENTICATED)
-        return (ServiceCaller("M2"), None)
-
-    def authenticate_header(self, request):
-        return "Bearer"  # supaya DRF membalas 401, bukan 403
-
-
 def _date_param(params, name, fields):
     raw = params.get(name)
     if raw in (None, ""):
@@ -122,10 +83,10 @@ def _date_param(params, name, fields):
 
 
 class DashboardSummaryView(M1AuthAPIView):
-    """Jumlah partner per status. Format mengikuti GET /api/m4/v1/dashboard-summary."""
+    """Jumlah partner per status. Format mengikuti GET /api/m4/v1/dashboard-summary.
 
-    authentication_classes = [M2ServiceKeyAuthentication, M1TokenAuthentication]
-    permission_classes = [permissions.IsAuthenticated]
+    Wajib login M1 (pengguna mana pun). Hanya berisi angka, tanpa data pribadi.
+    """
 
     def get(self, request):
         params = request.query_params
