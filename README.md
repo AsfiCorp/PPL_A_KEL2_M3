@@ -52,7 +52,7 @@ Repositori ini berisi **Modul 3 – Manajemen Partner** (Kelompok A3). Modul ini
 | **Calon partner** | Mendaftar lewat form 4 langkah (Informasi Usaha → Penanggung Jawab → Akun → Tinjau), mengunggah foto KTP dan swafoto memegang KTP, lalu mengecek status pendaftaran. |
 | **Admin M3** | Memeriksa pendaftaran beserta berkasnya, menyetujui atau menolak dengan alasan, menangguhkan partner, meninjau laporan pembeli dan banding, lalu mengaktifkan kembali partner. |
 | **Partner** | Login lewat Modul 1. Kalau ditangguhkan, partner menerima email berisi alasan dan link untuk mengajukan banding. |
-| **Pembeli** | Melaporkan toko bermasalah lewat ikon bendera di katalog Modul 5, tanpa perlu login. |
+| **Pembeli** | Melaporkan toko bermasalah lewat link "Laporkan Toko" di footer Modul 5, tanpa perlu login. Toko dipilih di halaman lapor Modul 3. |
 
 Aturan penting yang dijaga sistem:
 * Data pribadi (NIK, tanggal lahir, foto KTP) tidak pernah dikirim ke modul lain atau ke publik. Berkas KTP disimpan di penyimpanan privat dan hanya bisa dibuka admin lewat link sementara.
@@ -112,7 +112,7 @@ flowchart TD
     C -->|Ditolak, dengan alasan| D[Status: ditolak<br/>alasan tampil saat cek status]
     C -->|Disetujui| E[Status: terverifikasi<br/>akun login dibuat di Modul 1]
     E --> F[Toko tampil di katalog Modul 5<br/>partner berjualan di Modul 4]
-    F --> G[Pembeli melaporkan toko<br/>lewat ikon bendera]
+    F --> G[Pembeli melaporkan toko<br/>lewat link di footer Modul 5]
     G --> H{Admin M3 menilai laporan}
     H -->|Diabaikan| F
     H -->|Ditangguhkan, dengan alasan| I[Status: ditangguhkan<br/>partner menerima email + link banding]
@@ -173,7 +173,7 @@ Garis putus-putus belum dikerjakan.
 * **Login.** Modul 3 tidak punya halaman login sendiri. Admin dan partner login di Modul 1, lalu Modul 3 mengecek login tersebut ke Modul 1.
 * **Akun partner.** Saat admin menyetujui pendaftaran, Modul 3 meminta Modul 1 membuat akun login partner. Kalau Modul 1 sedang gangguan, partner tetap disetujui dan admin bisa mencoba lagi nanti.
 * **Katalog.** Modul 5 hanya menerima data publik partner yang terverifikasi.
-* **Laporan pembeli.** Modul 5 memasang ikon bendera di setiap toko yang mengarah ke halaman lapor Modul 3.
+* **Laporan pembeli.** Modul 5 cukup memasang satu link "Laporkan Toko" di footer yang mengarah ke halaman lapor Modul 3. Di halaman itu pembeli memilih toko yang dilaporkan.
 * **Penangguhan di Modul 4.** Modul 4 cukup memasang satu script dari Modul 3. Script itu menutup halaman jualan partner yang ditangguhkan.
 
 Rincian endpoint, format data, dan kode error ada di [dokumentasi API](https://araya-m3-api-docs.vercel.app).
