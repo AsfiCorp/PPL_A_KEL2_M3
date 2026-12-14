@@ -137,3 +137,14 @@ meminta laporan hasil query, bukan pengubahan data.
 5. Status di defect log naik menjadi **Verified** setelah retest.
 
 — QA Modul 3 (Athaillah)
+## 7. Catatan perbaikan backend (Hari) — 14 Desember 2026
+
+Sudah di prod lewat PR #49. Mohon dites ulang.
+
+- ✅ Helper `alasan_error()` di `partners/validators.py`: 10–500 karakter dan wajib ada huruf/angka.
+- ✅ API tolak pendaftaran (`alasan_penolakan`), tangguhkan (`alasan_penangguhan`), dan tolak banding (`alasan`) memakai helper itu. Kalau tidak lolos: 422 `VALIDATION_ERROR`, status partner tidak berubah.
+- ✅ Pesan error sama persis dengan usulan QA: "Alasan wajib diisi dengan keterangan yang jelas (minimal 10 karakter dan mengandung huruf/angka, maksimal 500 karakter)."
+- ✅ Alasan kosong tetap memakai pesan AC yang lama.
+- ✅ Test di `partners/tests_validasi_qa.py` mencakup kasus 1–6 dan 8 dari tabel bagian 5, ditambah tolak banding. Regresi penuh `manage.py test partners` hijau.
+- ⬜ Kasus 7 (reject lewat UI) dan validasi di textarea: bagian FE (`admin_ui.py` di `feature/partners`, Trimeldawani). FE bisa langsung memakai `alasan_error()`.
+- ⬜ Query data lama yang alasannya simbol saja: belum dijalankan.
