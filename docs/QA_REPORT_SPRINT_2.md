@@ -51,6 +51,12 @@ Results on `2218b26`:
 | T33 | PENDING — Vercel browser acceptance required |
 | T42 | PASS automated / acceptance pending — local status/privacy/K-06 pass |
 | FE `feature/partners` | **PASS with condition** — merge with `test` is clean and 187 tests pass, but branch must merge/rebase `test` before opening the PR |
+| BUG-003 | **Open (Major)** — no 17+ age validation on `tanggal_lahir` (no validator, no `min`/`max` on date input) |
+| BUG-004 | **Open (Major)** — home page has no entry point to "Cek Status Pendaftaran" |
+| BUG-005 | **Open (Major)** — pending-registrant flow breaks across devices; only session-based redirect exists |
+
+Full details and action items for the frontend developer are in
+`docs/QA_REPORT_FE_feature_partners.md`.
 
 Do not mark all tasks Done from local automated results alone. Keep T32 blocked, T33 pending, and T31/T42 in review until external evidence is attached. See `QA_DEFECT_LOG_SPRINT_2.md`; no new defect is declared without reproducible actual-vs-expected evidence.
 

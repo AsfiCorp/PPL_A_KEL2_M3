@@ -4,6 +4,9 @@
 |---|---|---|---|---|---|
 | DEF-001 | T29/T30 | Medium | Duplicate-email wording from historical Sprint 1 required exact AC wording | Latest Sprint 2 suite passes; exact live contract needs targeted retest | Backend |
 | DEF-002 | T29/T33 | Low | Documentation historically mentioned SVG while implementation uses Pillow/ImageField | Requirement alignment needs owner decision | Backend/Docs |
+| BUG-003 | T25/T39 (FE) | Major | No minimum-age (17+) validation on `tanggal_lahir`; date input has no `min`/`max`; no age validator exists in `validators.py` or `forms.py` | Confirmed on `origin/feature/partners` @ `944eb9c`: `validators.py` only has `validate_nik`, `validate_image_document`, `validate_strong_password`; `forms.py` only checks image size; `register_partner.html` date input has no `min`/`max` — under-17 registrant can pass the form | FE + Backend |
+| BUG-004 | T25/T38 (FE) | Major | Home page has no entry point to "Cek Status Pendaftaran"; `home.html` only links "Daftar Sekarang"; the lookup entry (`?lookup=1`) exists only inside the status page itself, unreachable by new visitors | Confirmed in `home.html`, `base.html`, `registration_status.html` on `944eb9c` | FE |
+| BUG-005 | T25/T39 (FE) | Major | Pending-registrant redirect only works on the same device (`session['partner_application_id']` in `register_partner`); from another device, re-submitting a pending email yields a generic duplicate error instead of pointing to the email-based status check | Confirmed in `views.py register_partner` on `944eb9c`; T38 email lookup exists but has no visible entry point (relates to BUG-004) | FE (+Backend message) |
 
 ## Current blockers, not confirmed defects
 
@@ -24,8 +27,10 @@ Defects are added only after a reproducible actual-vs-expected mismatch. Blocked
 | `origin/feature/partners` merged with `test` (187 tests) | PASS, no conflict | none |
 | Route smoke test on merged tree (8 routes) | PASS, auth guard correct | none |
 
-No reproducible actual-vs-expected mismatch was found in this review, so no new
-defect ID is opened. Suspected deletions of `partners/emails.py` and migrations
+No reproducible actual-vs-expected mismatch was found in the automated/regression
+review, so none of those runs opened a defect ID. Three functional bugs were then
+found by exploratory QA and confirmed against the code: BUG-003, BUG-004, BUG-005
+(see table above). Suspected deletions of `partners/emails.py` and migrations
 `0008`/`0009` in the `test..feature/partners` diff were investigated and ruled
 out: the branch only lacks those files because it is behind `test`, and the real
 merge keeps them.
