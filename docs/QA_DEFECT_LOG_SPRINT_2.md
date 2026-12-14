@@ -35,3 +35,15 @@ found by exploratory QA and confirmed against the code: BUG-003, BUG-004, BUG-00
 `0008`/`0009` in the `test..feature/partners` diff were investigated and ruled
 out: the branch only lacks those files because it is behind `test`, and the real
 merge keeps them.
+## Catatan backend (Hari) — 2026-12-14
+
+Mohon dites ulang.
+
+| ID | Yang dilakukan backend | Cara cek ulang |
+|---|---|---|
+| BUG-006 | Sudah di prod (PR #49). Alasan tolak, tangguhkan, dan tolak banding wajib 10–500 karakter dan ada huruf/angka. Kalau tidak, ditolak 422. | Alasan `@#` atau `x` → 422 |
+| BUG-003 | Sudah di prod (PR #49). Pendaftar minimal 17 tahun. Tanggal lahir di masa depan ditolak. | Lahir 2015 → 422 "Usia minimal 17 tahun sesuai syarat KTP." |
+| DEF-001 | Sudah di prod (PR #51/#52). Email akun yang dobel sekarang sama dengan email usaha yang dobel: 409 `EMAIL_DUPLICATE` "Email sudah terdaftar." | `account_email` yang sudah ada → 409 |
+| DEF-002 | Backend hanya menerima JPG/PNG, jadi SVG ditolak 422. Sisa teks "SVG" ada di halaman daftar (FE). | Upload `.svg` → 422 |
+| BUG-005 | Backend siap. `GET /api/m3/v1/registrations?email=` mengembalikan status `pending`. Pesan "pendaftaran masih diproses" dibuat di FE. | Cek status email pending → `pending` |
+| BUG-004 | FE, tidak ada perubahan backend. | – |
