@@ -86,7 +86,7 @@ Aturan penting yang dijaga sistem:
 | Kabar status partner ke Modul 5 (event `partner.approved`, `partner.suspended`, `partner.activated`) | ✅ Backend jalan, menunggu uji bersama Modul 5 |
 
 Yang masih ditunggu dari modul lain:
-* **Modul 1:** role admin M3, supaya admin bisa login ke halaman admin Modul 3. Kunci layanan untuk membuat akun partner sudah aktif.
+* **Modul 1:** mendaftarkan 6 hak akses `partner.*` dan memasangnya ke role admin M3, supaya admin bisa memakai halaman admin Modul 3. Kunci layanan untuk membuat akun partner sudah aktif.
 * **Modul 5:** penerima event `POST /api/m5/v1/events` aktif dan menyimpan kunci layanan M3, supaya event bisa diuji bersama.
 
 ---

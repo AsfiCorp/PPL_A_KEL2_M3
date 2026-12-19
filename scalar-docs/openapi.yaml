@@ -78,14 +78,15 @@ components:
       bearerFormat: JWT
       description: |
         Token login dari M1 (disimpan browser di `auth_session`, berlaku 8 jam). M3 mengecek token lewat `GET /api/m1/v1/me` dengan cache 5 menit.
-        Admin M3 dikenali dari `role` di `/me` (kode role admin M3 dari M1). Permission dipakai setelah `/me` mengirim daftar permission.
-        Permission admin M3 (format `partner.entitas.aksi`, hanya slug dari daftar Kontrak Slug RBAC M1 v1.1):
+        Setiap API admin memeriksa satu permission dari daftar `permissions` di `/me`. Tanpa permission itu dijawab 403, apa pun nama role-nya. Perubahan hak akses di M1 berlaku di M3 paling lambat 5 menit.
+        Permission admin M3 (format `partner.entitas.aksi`, mengikuti Kontrak Slug RBAC M1 v1.1):
 
         - `partner.vendor.view`: melihat daftar dan detail partner, termasuk berkas identitas.
         - `partner.vendor.approve`: menyetujui pendaftaran dan mencoba lagi pembuatan akun M1.
         - `partner.vendor.reject`: menolak pendaftaran.
         - `partner.vendor.suspend`: menangguhkan partner dan mengirim ulang email penangguhan.
-        - `partner.partnership.manage`: mengelola partner yang ditangguhkan, yaitu melihat dan menolak laporan pembeli, melihat dan menolak banding, serta mengaktifkan kembali partner.
+        - `partner.vendor.activate`: mengaktifkan kembali partner yang ditangguhkan.
+        - `partner.partnership.manage`: melihat dan menolak laporan pembeli, serta melihat dan menolak banding.
 
         Partner tidak memerlukan permission khusus. Partner dikenali dari `partner_id` di `/me`.
     serviceKey:
@@ -1312,7 +1313,7 @@ paths:
       description: |
         Hanya bisa kalau partner punya banding berstatus `menunggu`. Banding ditandai `diterima`, lalu `ditangguhkan` → `terverifikasi`.
         Partner menerima email, dan event `partner.activated` membuat toko tampil lagi di M5. Layar penangguhan di M4 hilang karena `GET /partners/me/status` menjawab `boleh_beraktivitas: true`.
-        Tanpa banding yang menunggu dijawab 409. `alasan_penangguhan` dikosongkan. Permission: `partner.partnership.manage`. Dikerjakan di T23.
+        Tanpa banding yang menunggu dijawab 409. `alasan_penangguhan` dikosongkan. Permission: `partner.vendor.activate`. Dikerjakan di T23.
       parameters:
         - $ref: '#/components/parameters/PartnerId'
       responses:

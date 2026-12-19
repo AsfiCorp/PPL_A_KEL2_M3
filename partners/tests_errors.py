@@ -10,8 +10,9 @@ URL_PARTNERS = "/api/m3/v1/partners/"
 URL_REGISTRATIONS = "/api/m3/v1/registrations"
 URL_ADMIN_LIST = "/api/m3/v1/admin/partners"
 
-ADMIN_ROLE = "admin_m3"
-ME_ADMIN = {"user_id": 1, "name": "Admin", "role": ADMIN_ROLE, "partner_id": None,
+ALL_SLUGS = ["partner.vendor.view", "partner.vendor.approve", "partner.vendor.reject",
+             "partner.vendor.suspend", "partner.vendor.activate", "partner.partnership.manage"]
+ME_ADMIN = {"user_id": 1, "name": "Admin", "role": "admin_partner", "permissions": ALL_SLUGS, "partner_id": None,
             "unit_usaha_id": None, "is_super_admin": False}
 
 
@@ -113,7 +114,6 @@ class NikDuplicateTest(ErrorEnvelopeMixin, TestCase):
         self.assertEqual(res.status_code, 201, res.content)
 
 
-@override_settings(M3_ADMIN_ROLE=ADMIN_ROLE)
 class AdminFrameworkErrorTest(ErrorEnvelopeMixin, TestCase):
     def setUp(self):
         cache.clear()
