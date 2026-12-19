@@ -1,0 +1,145 @@
+{% extends 'partners/admin_base.html' %}
+
+{% block title %}{{ page_title }} | Araya Business Hub{% endblock %}
+{% block breadcrumb %}
+    {% if mode == 'verification' %}
+        <a href="{% url 'partner_ui:partner-verification-list' %}">Manajemen Partner</a>
+        <span aria-hidden="true">›</span><span>Detail pendaftaran</span>
+    {% else %}
+        <a href="{% url 'partner_ui:partner-management-list' %}">Kelola Partner</a>
+        <span aria-hidden="true">›</span><span>Detail partner</span>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="admin-detail-page">
+    <a class="admin-back-link" href="{% if mode == 'verification' %}{% url 'partner_ui:partner-verification-list' %}{% else %}{% url 'partner_ui:partner-management-list' %}{% endif %}">← Kembali ke daftar partner</a>
+    <header class="admin-page-heading">
+        <div>
+            <p class="admin-eyebrow">{% if mode == 'verification' %}Verifikasi pendaftaran{% else %}Kelola partner{% endif %} · #{{ partner.pk }}</p>
+            <h1>Detail informasi partner</h1>
+            <p>Periksa informasi pendaftaran dan dokumen pendukung partner.</p>
+        </div>
+        <span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>
+    </header>
+
+    {% if rejection_error %}<p class="admin-inline-alert" role="alert">{{ rejection_error }}</p>{% endif %}
+    <section class="admin-detail-card">
+        <header class="admin-card-header"><h2>Informasi usaha</h2></header>
+        <dl class="admin-detail-grid">
+            <div><dt>Nama usaha</dt><dd>{{ partner.nama_usaha }}</dd></div>
+            <div><dt>Kategori usaha</dt><dd>{{ partner.get_kategori_usaha_display }}</dd></div>
+            <div><dt>Email usaha</dt><dd>{{ partner.email_usaha }}</dd></div>
+            <div><dt>Email akun</dt><dd>{{ account_email }}</dd></div>
+            <div><dt>Nomor telepon usaha</dt><dd>{{ partner.nomor_telepon_usaha }}</dd></div>
+            <div><dt>Alamat usaha</dt><dd>{{ partner.alamat_usaha }}</dd></div>
+            <div class="is-wide"><dt>Deskripsi usaha</dt><dd>{{ partner.deskripsi_usaha|linebreaksbr }}</dd></div>
+        </dl>
+        {% if profile_url %}
+            <div class="admin-profile-link"><strong>Profil usaha</strong><a href="{{ profile_url }}" target="_blank" rel="noopener">Buka gambar profil usaha ↗</a></div>
+        {% endif %}
+    </section>
+
+    <section class="admin-detail-card">
+        <header class="admin-card-header"><h2>Identitas penanggung jawab</h2></header>
+        <dl class="admin-detail-grid">
+            <div><dt>Nama lengkap</dt><dd>{{ partner.penanggung_jawab_nama|default:partner.nama_lengkap|default:"—" }}</dd></div>
+            <div><dt>NIK</dt><dd>{{ partner.penanggung_jawab_nik|default:partner.nik|default:"—" }}</dd></div>
+            <div><dt>Tempat lahir</dt><dd>{{ partner.tempat_lahir|default:"—" }}</dd></div>
+            <div><dt>Tanggal lahir</dt><dd>{{ partner.tanggal_lahir|date:"d M Y"|default:"—" }}</dd></div>
+        </dl>
+    </section>
+
+    <section class="admin-detail-card">
+        <header class="admin-card-header">
+            <h2>Dokumen pendukung</h2>
+            <span class="admin-private-note">Dokumen pribadi · hanya untuk Administrator</span>
+        </header>
+        <div class="admin-document-grid">
+            {% if ktp_url and ktp_is_image %}
+                <article class="admin-document-card">
+                    <a class="admin-document-preview" href="{{ ktp_url }}" target="_blank" rel="noopener" aria-label="Buka foto KTP ukuran penuh">
+                        <img src="{{ ktp_url }}" alt="Foto KTP partner">
+                    </a>
+                    <footer><strong>Foto KTP</strong><a href="{{ ktp_url }}" target="_blank" rel="noopener">Perbesar ↗</a></footer>
+                </article>
+            {% elif ktp_url %}
+                <article class="admin-document-card admin-document-file"><strong>Foto KTP</strong><a href="{{ ktp_url }}" target="_blank" rel="noopener">Buka dokumen KTP ↗</a></article>
+            {% else %}
+                <article class="admin-document-card admin-document-file"><strong>Foto KTP</strong><span>Dokumen belum tersedia.</span></article>
+            {% endif %}
+            {% if selfie_url and selfie_is_image %}
+                <article class="admin-document-card">
+                    <a class="admin-document-preview" href="{{ selfie_url }}" target="_blank" rel="noopener" aria-label="Buka foto selfie ukuran penuh">
+                        <img src="{{ selfie_url }}" alt="Foto orang memegang KTP">
+                    </a>
+                    <footer><strong>Foto selfie memegang KTP</strong><a href="{{ selfie_url }}" target="_blank" rel="noopener">Perbesar ↗</a></footer>
+                </article>
+            {% elif selfie_url %}
+                <article class="admin-document-card admin-document-file"><strong>Foto selfie memegang KTP</strong><a href="{{ selfie_url }}" target="_blank" rel="noopener">Buka dokumen selfie ↗</a></article>
+            {% else %}
+                <article class="admin-document-card admin-document-file"><strong>Foto selfie memegang KTP</strong><span>Dokumen belum tersedia.</span></article>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if partner.alasan_penolakan %}
+        <section class="admin-detail-card admin-reason-card"><h2>Alasan penolakan</h2><p>{{ partner.alasan_penolakan }}</p></section>
+    {% endif %}
+    {% if partner.alasan_penangguhan %}
+        <section class="admin-detail-card admin-reason-card"><h2>Alasan penangguhan</h2><p>{{ partner.alasan_penangguhan }}</p></section>
+    {% endif %}
+
+    {% if mode == 'verification' and partner.status == 'pending' %}
+        <section class="admin-decision-bar">
+            <p>Pastikan data dan dokumen sudah diperiksa sebelum mengambil keputusan.</p>
+            <div class="admin-decision-actions">
+                <button class="admin-danger-button" type="button" data-open-modal="#reject-modal">Tolak</button>
+                <form method="post" action="{% url 'partner_ui:partner-verification-approve' partner.pk %}" data-confirm="Setujui pendaftaran {{ partner.nama_usaha }}?">
+                    {% csrf_token %}
+                    <button class="admin-primary-button" type="submit">Setujui</button>
+                </form>
+            </div>
+        </section>
+        <dialog class="admin-action-dialog" id="reject-modal" data-open-on-load="{% if rejection_error %}true{% else %}false{% endif %}">
+            <form method="post" action="{% url 'partner_ui:partner-verification-reject' partner.pk %}">
+                {% csrf_token %}
+                <header><h2>Tolak pendaftaran partner?</h2><p>Alasan penolakan akan dicatat dan dapat dilihat oleh partner.</p></header>
+                <div class="admin-dialog-content">
+                    <label for="id_alasan_penolakan">Alasan penolakan <span aria-hidden="true">*</span></label>
+                    <textarea id="id_alasan_penolakan" name="alasan_penolakan" rows="4" placeholder="Tuliskan alasan penolakan secara jelas...">{{ rejection_reason }}</textarea>
+                    {% if rejection_error %}<p class="admin-field-error" role="alert">{{ rejection_error }}</p>{% endif %}
+                </div>
+                <footer><button class="admin-secondary-button" type="button" data-close-modal>Batal</button><button class="admin-danger-button" type="submit">Tolak pendaftaran</button></footer>
+            </form>
+        </dialog>
+    {% elif mode == 'management' %}
+        <div class="admin-decision-bar">
+            <p>Kelola informasi atau status partner ini.</p>
+            <div class="admin-decision-actions">
+                <a class="admin-secondary-button" href="{% url 'partner_ui:partner-edit' partner.pk %}">Ubah informasi</a>
+                {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
+                    <button class="admin-danger-button" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
+                {% else %}
+                    <form method="post" action="{% url 'partner_ui:partner-reactivate' partner.pk %}" data-confirm="Aktifkan kembali {{ partner.nama_usaha }}?">
+                        {% csrf_token %}<button class="admin-primary-button" type="submit">Aktifkan kembali</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+        {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
+            <dialog class="admin-action-dialog" id="suspend-modal">
+                <form method="post" action="{% url 'partner_ui:partner-suspend' partner.pk %}">
+                    {% csrf_token %}
+                    <header><h2>Tangguhkan partner?</h2><p>{{ partner.nama_usaha }} tidak akan tampil di katalog selama statusnya ditangguhkan.</p></header>
+                    <div class="admin-dialog-content">
+                        <label for="id_alasan_penangguhan">Alasan penangguhan <span aria-hidden="true">*</span></label>
+                        <textarea id="id_alasan_penangguhan" name="alasan_penangguhan" rows="4" placeholder="Tuliskan alasan penangguhan akun partner..."></textarea>
+                    </div>
+                    <footer><button class="admin-secondary-button" type="button" data-close-modal>Batal</button><button class="admin-danger-button" type="submit">Tangguhkan</button></footer>
+                </form>
+            </dialog>
+        {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{% block title %}{{ page_title }} | Araya Business Hub{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'partners/site.css' %}">
+    <link rel="stylesheet" href="{% static 'partners/admin_dashboard.css' %}">
+    <script src="{% static 'partners/admin_dashboard.js' %}" defer></script>
+</head>
+<body class="admin-shell">
+    <aside class="admin-sidebar" id="admin-sidebar">
+        <header class="admin-sidebar-header">
+            <a class="admin-sidebar-brand" href="{% url 'partner_ui:admin-dashboard' %}" aria-label="Araya Business Hub, dashboard">
+                <span class="admin-brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="m8 7 3 8M16 7l-3 8M8 6h8"/></svg>
+                </span>
+                <span class="admin-sidebar-brand-name">Araya Business Hub</span>
+            </a>
+            <button class="admin-sidebar-collapse" type="button" aria-label="Ciutkan sidebar" title="Ciutkan sidebar" aria-controls="admin-sidebar" aria-expanded="true" data-sidebar-collapse>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/></svg>
+            </button>
+            <button class="admin-sidebar-close" type="button" aria-label="Tutup navigasi" title="Tutup navigasi" data-sidebar-dismiss>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </header>
+        <nav class="admin-sidebar-nav" aria-label="Navigasi administrator">
+            <p class="admin-nav-heading">Utama</p>
+            <a class="admin-nav-link {% if active_menu == 'dashboard' %}is-active{% endif %}" href="{% url 'partner_ui:admin-dashboard' %}">
+                <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="admin-nav-label">Dashboard</span>
+            </a>
+            <p class="admin-nav-heading">Manajemen partner</p>
+            <a class="admin-nav-link {% if active_menu == 'partners' %}is-active{% endif %}" href="{% url 'partner_ui:partner-verification-list' %}">
+                <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="admin-nav-label">Partner</span>
+                {% if pending_count %}<span class="admin-nav-count">{{ pending_count }}</span>{% endif %}
+            </a>
+            <a class="admin-nav-link {% if active_menu == 'manage' %}is-active{% endif %}" href="{% url 'partner_ui:partner-management-list' %}">
+                <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></span><span class="admin-nav-label">Kelola Partner</span>
+            </a>
+        </nav>
+    </aside>
+    <button class="admin-sidebar-backdrop" type="button" aria-label="Tutup navigasi" data-sidebar-close></button>
+
+    <div class="admin-workspace">
+        <header class="admin-topbar">
+            <button class="admin-sidebar-toggle" type="button" aria-label="Buka navigasi" aria-controls="admin-sidebar" aria-expanded="false" data-sidebar-toggle>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <nav class="admin-breadcrumb" aria-label="Breadcrumb">
+                <a href="{% url 'partner_ui:admin-dashboard' %}">Utama</a>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                {% block breadcrumb %}<span>Dashboard</span>{% endblock %}
+            </nav>
+            <div class="admin-topbar-actions">
+                <button class="admin-theme-toggle" type="button" aria-label="Ganti ke tema gelap" data-theme-toggle>
+                    <svg class="admin-theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A8.5 8.5 0 0 1 11 3.1 8.5 8.5 0 1 0 20.9 13Z"/></svg>
+                    <svg class="admin-theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                </button>
+                <span class="admin-topbar-divider" aria-hidden="true"></span>
+                <details class="admin-user-menu">
+                    <summary class="admin-user-trigger">
+                        <span class="admin-avatar" aria-hidden="true">A</span>
+                        <span class="admin-user-label">Administrator</span>
+                        <svg class="admin-user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <div class="admin-user-dropdown">
+                        <strong>{{ admin_name|default:request.user.get_username }}</strong>
+                        <span>Administrator</span>
+                        <form method="post" action="{% url 'partner_ui:admin-logout' %}">
+                            {% csrf_token %}
+                            <button type="submit">Keluar</button>
+                        </form>
+                    </div>
+                </details>
+            </div>
+        </header>
+        <main class="admin-main">
+            <div class="admin-message-stack" aria-live="polite">
+                {% for message in messages %}
+                    <section class="admin-message is-{{ message.level_tag }}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}" data-notification="{% if message.level_tag == 'success' or message.level_tag == 'info' %}temporary{% else %}persistent{% endif %}">
+                        <span class="admin-message-icon" aria-hidden="true">{% if message.level_tag == 'success' %}✓{% elif message.level_tag == 'warning' %}!{% elif message.level_tag == 'error' %}×{% else %}i{% endif %}</span>
+                        <div>
+                            <strong>{% if message.level_tag == 'success' %}Berhasil{% elif message.level_tag == 'warning' %}Perlu perhatian{% elif message.level_tag == 'error' %}Perubahan gagal{% else %}Informasi{% endif %}</strong>
+                            <p>{{ message }}</p>
+                        </div>
+                        <button class="admin-message-close" type="button" aria-label="Tutup notifikasi" data-close-notification>×</button>
+                    </section>
+                {% endfor %}
+            </div>
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{% extends 'partners/admin_base.html' %}
+
+{% block title %}Dashboard Administrator | Araya Business Hub{% endblock %}
+{% block breadcrumb %}<span>Dashboard</span>{% endblock %}
+
+{% block content %}
+<section class="admin-dashboard">
+    <section class="admin-welcome">
+        <p class="admin-date">{% now "l, d F Y" %}</p>
+        <h1>Selamat datang, {{ admin_name }}</h1>
+        <p>Ringkasan partner, pendaftaran, dan aktivitas kemitraan di Araya Business Hub.</p>
+        <a class="admin-welcome-button" href="{% url 'partner_ui:partner-management-list' %}">Kelola partner <span aria-hidden="true">→</span></a>
+        <span class="admin-welcome-art" aria-hidden="true">✦</span>
+    </section>
+
+    <section class="admin-stat-grid" aria-label="Ringkasan partner">
+        <a class="admin-stat-card" href="{% url 'partner_ui:partner-verification-list' %}">
+            <span class="admin-stat-icon is-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span class="admin-stat-label">Total partner</span>
+            <strong>{{ total_partners }}</strong>
+        </a>
+        <a class="admin-stat-card" href="{% url 'partner_ui:partner-management-list' %}?status=verified">
+            <span class="admin-stat-icon is-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>
+            <span class="admin-stat-label">Partner aktif</span>
+            <strong>{{ active_partners }}</strong>
+        </a>
+        <a class="admin-stat-card" href="{% url 'partner_ui:partner-verification-list' %}?status=pending">
+            <span class="admin-stat-icon is-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <span class="admin-stat-label">Menunggu verifikasi</span>
+            <strong>{{ pending_partners }}</strong>
+        </a>
+        <a class="admin-stat-card" href="{% url 'partner_ui:partner-management-list' %}?status=inactive">
+            <span class="admin-stat-icon is-gray" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg></span>
+            <span class="admin-stat-label">Partner ditangguhkan</span>
+            <strong>{{ inactive_partners }}</strong>
+        </a>
+    </section>
+
+    <div class="admin-dashboard-columns">
+        <section class="admin-panel admin-activity">
+            <header class="admin-panel-header">
+                <div><h2>Aktivitas terbaru</h2><p>Perubahan status pendaftaran partner.</p></div>
+                <a href="{% url 'partner_ui:partner-verification-list' %}">Lihat partner <span aria-hidden="true">→</span></a>
+            </header>
+            {% for log in recent_logs %}
+                <article class="admin-activity-row">
+                    <span class="admin-activity-avatar" aria-hidden="true">P</span>
+                    <div>
+                        <strong>{{ log.partner.nama_usaha }}</strong>
+                        <span>{{ log.admin_activity_label }}</span>
+                    </div>
+                    <time datetime="{{ log.created_at|date:'c' }}">{{ log.created_at|date:"d M Y, H.i" }}</time>
+                </article>
+            {% empty %}
+                <p class="admin-empty">Belum ada aktivitas partner.</p>
+            {% endfor %}
+        </section>
+        <section class="admin-dashboard-side">
+            <article class="admin-panel admin-status-panel">
+                <header class="admin-panel-header">
+                    <div><h2>Status partner</h2><p>Ringkasan status kemitraan</p></div>
+                </header>
+                <div class="admin-status-line"><span class="admin-status-badge is-verified">Terverifikasi</span><strong>{{ active_partners }}</strong></div>
+                <div class="admin-status-line"><span class="admin-status-badge is-pending">Menunggu persetujuan</span><strong>{{ pending_partners }}</strong></div>
+                <div class="admin-status-line"><span class="admin-status-badge is-inactive">Ditangguhkan</span><strong>{{ inactive_partners }}</strong></div>
+            </article>
+            <article class="admin-panel admin-quick-links">
+                <h2>Pintasan</h2>
+                <a href="{% url 'partner_ui:partner-verification-list' %}">
+                    <span class="admin-quick-icon is-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                    <span><strong>Verifikasi partner</strong><small>Tinjau pengajuan yang menunggu.</small></span><span aria-hidden="true">›</span>
+                </a>
+                <a href="{% url 'partner_ui:partner-management-list' %}">
+                    <span class="admin-quick-icon is-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                    <span><strong>Kelola partner</strong><small>Ubah informasi dan status partner.</small></span><span aria-hidden="true">›</span>
+                </a>
+            </article>
+        </section>
+    </div>
+</section>
+{% endblock %}

@@ -169,7 +169,7 @@
             let isValid = true;
             clearFieldErrors(registrationForm);
 
-            if (stepNumber === 1) {
+            if (stepNumber === 2) {
                 const requiredFields = [
                     ['nama_usaha', 'Masukan Nama Usaha'],
                     ['kategori_usaha', 'Pilih Kategori Usaha'],
@@ -186,7 +186,7 @@
                         isValid = false;
                     }
                 });
-            } else if (stepNumber === 2) {
+            } else if (stepNumber === 3) {
                 const requiredFields = [
                     ['nama_lengkap', 'Nama lengkap penanggung jawab wajib diisi'],
                     ['nik', 'NIK wajib diisi (16 digit angka)'],
@@ -219,13 +219,16 @@
                     setFieldError(null, registrationForm.querySelector('[data-field-errors="foto_pemegang_ktp"]'), 'Unggah swafoto memegang KTP wajib disertakan.');
                     isValid = false;
                 }
-            } else if (stepNumber === 3) {
+            } else if (stepNumber === 1) {
                 const emailField = registrationForm.elements.namedItem('account_email');
                 const passField = registrationForm.elements.namedItem('password');
                 const confirmField = registrationForm.elements.namedItem('confirm_password');
 
                 if (!emailField || !emailField.value.trim()) {
                     setFieldError(emailField, registrationForm.querySelector('[data-field-errors="account_email"]'), 'Email akun wajib diisi');
+                    isValid = false;
+                } else if (!emailField.validity.valid) {
+                    setFieldError(emailField, registrationForm.querySelector('[data-field-errors="account_email"]'), 'Format email tidak valid. Masukkan email dengan format yang benar.');
                     isValid = false;
                 }
                 if (!passField || passField.value.length < 8) {
@@ -390,11 +393,11 @@
 
                         if (!firstErrorStep) {
                             if (['nama_usaha', 'kategori_usaha', 'deskripsi_usaha', 'alamat_usaha', 'nomor_telepon_usaha', 'email_usaha'].includes(field)) {
-                                firstErrorStep = 1;
-                            } else if (['nama_lengkap', 'nik', 'tempat_lahir', 'tanggal_lahir', 'ktp', 'foto_pemegang_ktp', 'foto_ktp', 'foto_memegang_ktp'].includes(field)) {
                                 firstErrorStep = 2;
-                            } else if (['account_email', 'password', 'confirm_password'].includes(field)) {
+                            } else if (['nama_lengkap', 'nik', 'tempat_lahir', 'tanggal_lahir', 'ktp', 'foto_pemegang_ktp', 'foto_ktp', 'foto_memegang_ktp'].includes(field)) {
                                 firstErrorStep = 3;
+                            } else if (['account_email', 'password', 'confirm_password'].includes(field)) {
+                                firstErrorStep = 1;
                             }
                         }
                     });

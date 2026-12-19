@@ -254,7 +254,7 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         }
 
     def test_t6_2_stepper_form_renders_all_sections(self):
-        """Memastikan form stepper memuat 4 seksi (Info Usaha, Dokumen, Akun, Konfirmasi)."""
+        """Memastikan urutan stepper dimulai dari Akun dan diikuti tahapan pendaftaran."""
         res = self.client.get(self.register_url)
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'class="card registration-form"')
@@ -262,6 +262,17 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         self.assertContains(res, 'data-step="2"')
         self.assertContains(res, 'data-step="3"')
         self.assertContains(res, 'data-step="4"')
+        html = res.content.decode()
+        labels = [
+            '<small>Akun</small>',
+            '<small>Informasi Usaha</small>',
+            '<small>Dokumen Pendukung</small>',
+            '<small>Konfirmasi</small>',
+        ]
+        label_positions = [html.index(label) for label in labels]
+        self.assertEqual(label_positions, sorted(label_positions))
+        self.assertContains(res, 'data-step="1" aria-labelledby="step-1-title" hidden')
+        self.assertContains(res, '<legend id="step-1-title">Akun</legend>')
 
     def test_t12_1_pending_status_locks_registration_and_redirects(self):
         """
@@ -288,8 +299,12 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         # Cek halaman status mengunci navigasi
         res_status = self.client.get(self.status_url)
         self.assertEqual(res_status.status_code, 200)
-        self.assertContains(res_status, 'Menunggu persetujuan')
+        self.assertContains(res_status, 'Pendaftaran Partner Menunggu Persetujuan')
         self.assertContains(res_status, 'data-registration-status="pending"')
+        self.assertContains(res_status, 'Pending Store QA')
+        self.assertContains(res_status, 'pending.qa@example.com')
+        self.assertContains(res_status, 'Tanggal Daftar')
+        self.assertContains(res_status, 'Kembali ke Beranda')
 
     def test_t12_1_rejected_status_shows_retry_button(self):
         """
@@ -314,5 +329,37 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'Pendaftaran Partner Ditolak')
         self.assertContains(res, 'Foto KTP buram dan tidak terbaca.')
+        self.assertContains(res, 'rejected.qa@example.com')
         self.assertContains(res, 'Coba Mendaftar Kembali')
         self.assertContains(res, 'href="/pendaftaran-partner/"')
+
+    def test_registration_status_can_lookup_another_email(self):
+        partner = Partner.objects.create(
+            nama_usaha='Usaha Lookup QA',
+            kategori_usaha=Partner.KategoriUsaha.PRODUK,
+            deskripsi_usaha='Produk lokal.',
+            alamat_usaha='Jl. Merdeka No. 8',
+            nomor_telepon_usaha='081234567801',
+            email_usaha='lookup.qa@example.test',
+            status=Partner.StatusPendaftaran.TERVERIFIKASI,
+        )
+
+        lookup_page = self.client.get(self.status_url, {'lookup': '1'})
+        self.assertContains(lookup_page, 'Cek Status Pendaftaran')
+        self.assertContains(lookup_page, 'name="email"')
+
+        status_page = self.client.get(
+            self.status_url,
+            {'email': partner.email_usaha},
+        )
+        self.assertEqual(status_page.status_code, 200)
+        self.assertContains(status_page, partner.nama_usaha)
+        self.assertContains(status_page, partner.email_usaha)
+        self.assertContains(status_page, 'Pendaftaran Partner Terverifikasi')
+        self.assertContains(status_page, 'Login ke Akun')
+
+        missing_page = self.client.get(
+            self.status_url,
+            {'email': 'belum.terdaftar@example.test'},
+        )
+        self.assertContains(missing_page, 'Pendaftaran dengan email tersebut tidak ditemukan.')

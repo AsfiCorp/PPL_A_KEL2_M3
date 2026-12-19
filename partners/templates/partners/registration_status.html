@@ -1,128 +1,118 @@
 {% extends 'partners/base.html' %}
 
-{% block title %}Status pendaftaran | Araya Business Hub{% endblock %}
+{% block title %}{% if lookup_mode %}Cek Status Pendaftaran{% else %}Status pendaftaran{% endif %} | Araya Business Hub{% endblock %}
+{% block main_class %}registration-status-layout{% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Jejak halaman">
-    <a href="{% url 'partner_ui:home' %}">Beranda</a><span aria-hidden="true">/</span>
-    {% if partner.status == 'pending' or not partner.status %}
-        <span>Toko saya</span><span aria-hidden="true">/</span>
-    {% else %}
-        <a href="{% url 'partner_ui:my-store' %}">Toko saya</a><span aria-hidden="true">/</span>
-    {% endif %}
-    <span>Pendaftaran Partner</span>
-</nav>
-
-<section class="page-heading">
-    <div>
-        <h1>Pendaftaran Partner</h1>
-        <p>Pantau status pendaftaran usaha Anda sebagai Partner Araya Business Hub.</p>
-    </div>
-</section>
-
-<section class="card status-card status-card-{{ partner.status|default:'pending' }}" data-registration-status="{{ partner.status|default:'pending' }}">
-    <div class="status-intro">
-        {% if partner.status == 'pending' or not partner.status %}
-            <div class="status-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none">
-                    <circle cx="24" cy="24" r="21" stroke="#0F172A" stroke-width="2.5"/>
-                    <path d="M24 13v11l7 4" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    {% if lookup_mode %}
+        <section class="registration-lookup-card">
+            <div class="registration-lookup-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="21" cy="21" r="13"/>
+                    <path d="m31 31 10 10" stroke-linecap="round"/>
                 </svg>
             </div>
-            <h2>Pendaftaran Berhasil Dikirim</h2>
-            <div class="status-notice status-notice-pending" role="status">
-                <span class="status-notice-icon" aria-hidden="true">i</span>
-                <p>Tim Araya Business Hub akan meninjau data pendaftaran Anda. Silakan cek kembali halaman ini secara berkala untuk mengetahui perkembangan status pendaftaran.</p>
-            </div>
-        {% elif partner.status == 'ditolak' or partner.status == 'reject' %}
-            <div class="status-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none">
-                    <circle cx="24" cy="24" r="21" stroke="#0F172A" stroke-width="2.5"/>
-                    <path d="M16 16l16 16M32 16L16 32" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round"/>
-                </svg>
-            </div>
-            <h2>Pendaftaran Partner Ditolak</h2>
-            <p>Mohon maaf, pendaftaran usaha Anda belum dapat disetujui karena belum memenuhi persyaratan.</p>
-        {% elif partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
-            <div class="status-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none">
-                    <circle cx="24" cy="24" r="21" stroke="#0F172A" stroke-width="2.5"/>
-                    <path d="M14 24l7 7 13-14" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </div>
-            <h2>Pendaftaran Partner Berhasil Diverifikasi</h2>
-            <p>Selamat! Pendaftaran usaha Anda telah disetujui. Silakan login ke akun Araya Business Hub untuk mulai menggunakan layanan sebagai Partner.</p>
-        {% elif partner.status == 'ditangguhkan' or partner.status == 'suspend' %}
-            <div class="status-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none">
-                    <circle cx="24" cy="24" r="21" stroke="#0F172A" stroke-width="2.5"/>
-                    <path d="M24 14v10m0 6h.01" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round"/>
-                </svg>
-            </div>
-            <h2>Pendaftaran Ditangguhkan</h2>
-            <p>Status pendaftaran usaha Anda telah diperbarui oleh admin.</p>
-        {% else %}
-            <div class="status-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none">
-                    <circle cx="24" cy="24" r="21" stroke="#0F172A" stroke-width="2.5"/>
-                    <path d="M24 14v10m0 6h.01" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round"/>
-                </svg>
-            </div>
-            <h2>Pendaftaran Ditangguhkan</h2>
-            <p>Status pendaftaran usaha Anda telah diperbarui oleh admin.</p>
-        {% endif %}
-    </div>
-
-    <div class="status-information">
-        <h3>Informasi pendaftaran</h3>
-        <dl class="details-list">
-            <div class="detail-row">
-                <dt>Status pendaftaran</dt>
-                <dd>
-                    {% if partner.status == 'pending' or not partner.status %}
-                        <span class="status-badge status-pending"><span class="status-dot"></span>Menunggu persetujuan</span>
-                    {% elif partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
-                        <span class="status-badge status-success"><span class="status-dot"></span>Terverifikasi</span>
-                    {% elif partner.status == 'ditolak' or partner.status == 'reject' %}
-                        <span class="status-badge status-danger"><span class="status-dot"></span>Ditolak</span>
-                    {% else %}
-                        <span class="status-badge status-neutral"><span class="status-dot"></span>Ditangguhkan</span>
-                    {% endif %}
-                </dd>
-            </div>
-            <div class="detail-row">
-                <dt>Nama usaha</dt>
-                <dd>{{ partner.nama_usaha|default:'—' }}</dd>
-            </div>
-            <div class="detail-row">
-                <dt>Kategori usaha</dt>
-                <dd>{{ partner.get_kategori_usaha_display|default:partner.kategori_usaha|default:'—' }}</dd>
-            </div>
-            <div class="detail-row">
-                <dt>Alamat usaha</dt>
-                <dd>{{ partner.alamat_usaha|default:'—' }}</dd>
-            </div>
-            <div class="detail-row">
-                <dt>Tanggal pengajuan</dt>
-                <dd data-field="created_at">{% if submitted_at %}{{ submitted_at|date:"d/m/Y" }}{% elif partner.created_at %}{{ partner.created_at|date:"d/m/Y" }}{% else %}—{% endif %}</dd>
-            </div>
-            {% if partner.status == 'ditolak' or partner.status == 'reject' %}
-                <div class="detail-row">
-                    <dt>Alasan penolakan</dt>
-                    <dd>{{ partner.alasan_penolakan|default:'Dokumen legalitas tidak lengkap.' }}</dd>
-                </div>
+            <h1>Cek Status Pendaftaran</h1>
+            <p>Masukkan email usaha yang digunakan saat mendaftar untuk melihat status pengajuan.</p>
+            {% if lookup_error %}
+                <p class="registration-lookup-error" role="alert">{{ lookup_error }}</p>
             {% endif %}
-        </dl>
-    </div>
+            <form class="registration-lookup-form" method="get" action="{% url 'partner_ui:registration-status' %}">
+                <label for="registration-email">Email usaha</label>
+                <input id="registration-email" type="email" name="email" value="{{ lookup_email }}" placeholder="nama@usaha.com" required>
+                <button class="button button-primary" type="submit">Cek Status</button>
+            </form>
+            <a class="registration-lookup-back" href="{% url 'partner_ui:home' %}">Kembali ke Beranda</a>
+        </section>
+    {% else %}
+        <section class="registration-status-page">
+            <article class="card status-card status-card-{{ partner.status|default:'pending' }}" data-registration-status="{{ partner.status|default:'pending' }}">
+                <header class="status-intro">
+                    {% if partner.status == 'pending' or not partner.status %}
+                        <div class="status-icon is-pending" aria-hidden="true">
+                            <svg viewBox="0 0 48 48" fill="none">
+                                <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="2"/>
+                                <path d="M24 13v11l7 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <h1>Pendaftaran Partner Menunggu Persetujuan</h1>
+                        <p>Pendaftaran usaha Anda sedang diperiksa Administrator. Silakan cek kembali secara berkala.</p>
+                    {% elif partner.status == 'ditolak' or partner.status == 'reject' %}
+                        <div class="status-icon is-rejected" aria-hidden="true">
+                            <svg viewBox="0 0 48 48" fill="none">
+                                <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="2"/>
+                                <path d="M16 16l16 16M32 16 16 32" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <h1>Pendaftaran Partner Ditolak</h1>
+                        <p>Mohon maaf, pendaftaran usaha Anda belum dapat disetujui karena belum memenuhi persyaratan.</p>
+                    {% elif partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
+                        <div class="status-icon is-verified" aria-hidden="true">
+                            <svg viewBox="0 0 48 48" fill="none">
+                                <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="2"/>
+                                <path d="m14 24 7 7 13-14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <h1>Pendaftaran Partner Terverifikasi</h1>
+                        <p>Selamat, pendaftaran usaha Anda telah disetujui. Silakan login ke akun Anda.</p>
+                    {% else %}
+                        <div class="status-icon is-suspended" aria-hidden="true">
+                            <svg viewBox="0 0 48 48" fill="none">
+                                <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="2"/>
+                                <path d="M24 14v10m0 6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <h1>Pendaftaran Partner Ditangguhkan</h1>
+                        <p>Status pendaftaran usaha Anda telah diperbarui oleh Administrator.</p>
+                    {% endif %}
+                </header>
 
-    {% if partner.status == 'ditolak' or partner.status == 'reject' %}
-        <div class="status-actions">
-            <a class="button button-primary" href="{% url 'partner_ui:partner-registration' %}">Coba Mendaftar Kembali</a>
-        </div>
-    {% elif partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
-        <div class="status-actions">
-            <a class="button button-primary" href="https://ppl-m1-fe.vercel.app/">Login ke Akun</a>
-        </div>
+                {% if partner.status == 'ditolak' or partner.status == 'reject' %}
+                    {% if partner.alasan_penolakan %}
+                        <section class="status-rejection-reason" aria-label="Alasan penolakan">
+                            <strong>Alasan penolakan</strong>
+                            <p>{{ partner.alasan_penolakan }}</p>
+                        </section>
+                    {% endif %}
+                {% endif %}
+
+                <section class="status-information" aria-labelledby="registration-information-title">
+                    <h2 id="registration-information-title">Informasi Pendaftaran</h2>
+                    <dl class="details-list">
+                        <div class="detail-row">
+                            <dt>Nama Usaha</dt>
+                            <dd>{{ partner.nama_usaha|default:'—' }}</dd>
+                        </div>
+                        <div class="detail-row">
+                            <dt>Kategori Usaha</dt>
+                            <dd>{{ partner.get_kategori_usaha_display|default:partner.kategori_usaha|default:'—' }}</dd>
+                        </div>
+                        <div class="detail-row">
+                            <dt>Email Usaha</dt>
+                            <dd>{{ partner.email_usaha|default:'—' }}</dd>
+                        </div>
+                        <div class="detail-row">
+                            <dt>Tanggal Daftar</dt>
+                            <dd data-field="created_at">{% if submitted_at %}{{ submitted_at|date:"j M Y" }}{% elif partner.created_at %}{{ partner.created_at|date:"j M Y" }}{% else %}—{% endif %}</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                {% if partner.status == 'pending' or not partner.status %}
+                    <div class="status-actions">
+                        <a class="button button-primary" href="{% url 'partner_ui:home' %}">Kembali ke Beranda</a>
+                    </div>
+                {% elif partner.status == 'ditolak' or partner.status == 'reject' %}
+                    <div class="status-actions">
+                        <a class="button button-primary" href="{% url 'partner_ui:partner-registration' %}">Coba Mendaftar Kembali</a>
+                    </div>
+                {% elif partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
+                    <div class="status-actions">
+                        <a class="button button-primary" href="https://ppl-m1-fe.vercel.app/">Login ke Akun</a>
+                    </div>
+                {% endif %}
+            </article>
+            <a class="status-other-email" href="{% url 'partner_ui:registration-status' %}?lookup=1">← Cek dengan email lain</a>
+        </section>
     {% endif %}
-</section>
 {% endblock %}
