@@ -1,0 +1,92 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Masuk Administrator | Araya Business Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'partners/admin_dashboard.css' %}">
+    <script src="{% static 'partners/admin_dashboard.js' %}" defer></script>
+</head>
+<body class="admin-login-shell">
+    <main class="admin-login-layout">
+        <section class="admin-login-brand-panel">
+            <a class="admin-login-brand" href="{% url 'partner_ui:admin-login' %}">
+                <span class="admin-login-brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+                </span>
+                <span>Araya Business Hub</span>
+            </a>
+            <div class="admin-login-brand-copy">
+                <span class="admin-login-overline"><span></span> Administrator</span>
+                <h1>Kelola kemitraan dengan lebih terarah.</h1>
+                <p>Verifikasi pendaftaran, pantau partner aktif, dan kelola informasi usaha dari satu tempat.</p>
+            </div>
+            <div class="admin-login-visual" aria-hidden="true">
+                <div class="admin-login-orbit"></div>
+                <div class="admin-login-floating-card admin-login-floating-card-top">
+                    <span class="admin-login-floating-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+                    </span>
+                    <span><strong>Partner terverifikasi</strong><small>Siap tampil di katalog</small></span>
+                </div>
+                <div class="admin-login-dashboard-card">
+                    <div class="admin-login-dashboard-heading"><span>Ringkasan partner</span><span></span></div>
+                    <div class="admin-login-dashboard-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <div class="admin-login-dashboard-legend"><span></span> Pertumbuhan kemitraan</div>
+                </div>
+                <div class="admin-login-floating-card admin-login-floating-card-bottom">
+                    <span class="admin-login-avatar-stack"><i>P</i><i>P</i><i>+</i></span>
+                    <span><strong>Manajemen partner</strong><small>Semua data dalam satu ruang</small></span>
+                </div>
+            </div>
+            <p class="admin-login-copyright">© 2026 Araya Business Hub</p>
+        </section>
+
+        <section class="admin-login-main">
+            <div class="admin-login-card">
+                <span class="admin-login-mobile-brand">Araya Business Hub <span>· Admin</span></span>
+                <span class="admin-login-chip"><span></span> Portal administrator</span>
+                <h2>Selamat datang kembali</h2>
+                <p class="admin-login-subtitle">Masuk dengan akun administrator untuk melanjutkan.</p>
+
+                {% if form.non_field_errors %}
+                    <div class="admin-login-error" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <form method="post" class="admin-login-form">
+                    {% csrf_token %}
+                    {% for field in form %}
+                        <div class="admin-login-field">
+                            {{ field.label_tag }}
+                            <div class="admin-login-input-wrap">
+                                {% if field.name == "username" %}
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                                {% else %}
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                                {% endif %}
+                                {{ field }}
+                                {% if field.name == "password" %}
+                                    <button class="admin-login-password-toggle" type="button" aria-label="Tampilkan kata sandi" data-password-toggle>
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                                    </button>
+                                {% endif %}
+                            </div>
+                            {% for error in field.errors %}<span class="admin-login-field-error">{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endfor %}
+                    <input type="hidden" name="next" value="{{ next }}">
+                    <label class="admin-login-remember"><input type="checkbox" name="remember_me" checked><span>Ingat saya</span></label>
+                    <button class="admin-login-submit" type="submit">Masuk <span aria-hidden="true">→</span></button>
+                </form>
+                <p class="admin-login-help">Akses administrator hanya untuk petugas yang berwenang. Hubungi pengelola jika Anda memerlukan akses.</p>
+            </div>
+            <p class="admin-login-mobile-copyright">© 2026 Araya Business Hub</p>
+        </section>
+    </main>
+</body>
+</html>
