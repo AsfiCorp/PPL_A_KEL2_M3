@@ -1,0 +1,329 @@
+"""Test halaman admin M3 (T25, T26, T27) dengan login M1. M1 dan M5 selalu di-mock."""
+from unittest import mock
+
+from django.test import Client, override_settings
+from django.urls import reverse
+
+from .authentication import MSG_FORBIDDEN, MSG_M1_UNAVAILABLE
+from .m1_client import M1RequestError, M1Unavailable
+from .models import Partner, PartnerAppeal, PartnerStatusLog
+from .passwords import encrypt_password
+from .tests_admin import ALL_SLUGS, ME_ADMIN, ME_PARTNER, AdminApiTestBase
+
+ALASAN = "Pelanggaran kebijakan platform."
+
+
+class PartnerAdminUITestCase(AdminApiTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client = Client()
+        self.sign_in()
+        self.pending = self.make_partner("pending", "Toko Menunggu")
+        self.verified = self.make_partner(
+            "verified",
+            "Toko Aktif",
+            status=Partner.StatusPendaftaran.TERVERIFIKASI,
+        )
+
+    def sign_in(self):
+        session = self.client.session
+        session["m1_token"] = "token-admin"
+        session.save()
+
+    def sign_out(self):
+        self.client.cookies.clear()
+
+    def set_slugs(self, *slugs):
+        self.get_me.return_value = {**ME_ADMIN, "permissions": list(slugs)}
+
+    def make_partner(self, suffix, name, status=Partner.StatusPendaftaran.PENDING, **extra):
+        data = {
+            "nama_usaha": name,
+            "kategori_usaha": Partner.KategoriUsaha.PRODUK,
+            "deskripsi_usaha": "Produk lokal berkualitas.",
+            "alamat_usaha": "Jl. Merdeka No. 1",
+            "nomor_telepon_usaha": "081234567890",
+            "email_usaha": f"{suffix}@example.test",
+            "nama_lengkap": "Pemilik Contoh",
+            "nik": "3273010101010001",
+            "status": status,
+            "password_encrypted": encrypt_password("Rahasia123"),
+        }
+        data.update(extra)
+        return Partner.objects.create(**data)
+
+    def test_admin_pages_require_login(self):
+        self.sign_out()
+        url = reverse("partner_ui:admin-dashboard")
+
+        response = self.client.get(url)
+
+        self.assertRedirects(
+            response,
+            f"{reverse('partner_ui:admin-login')}?next={url}",
+        )
+
+    def test_sign_in_with_m1_account(self):
+        self.sign_out()
+        page = self.client.get(reverse("partner_ui:admin-login"))
+        with mock.patch("partners.m1_client.login", return_value="token-baru") as login:
+            response = self.client.post(
+                reverse("partner_ui:admin-login"),
+                {"username": "admin@example.test", "password": "rahasia"},
+            )
+
+        self.assertContains(page, "Portal administrator")
+        login.assert_called_once_with("admin@example.test", "rahasia")
+        self.assertRedirects(response, reverse("partner_ui:admin-dashboard"))
+        self.assertEqual(self.client.session["m1_token"], "token-baru")
+
+    def test_wrong_password_and_m1_down_show_message(self):
+        self.sign_out()
+        url, data = reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
+        with mock.patch("partners.m1_client.login", return_value=None):
+            self.assertContains(self.client.post(url, data), "Email atau kata sandi salah.")
+        with mock.patch("partners.m1_client.login", side_effect=M1Unavailable()):
+            self.assertContains(self.client.post(url, data), MSG_M1_UNAVAILABLE)
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_account_without_m3_permission_cannot_sign_in(self):
+        self.sign_out()
+        self.get_me.return_value = ME_PARTNER
+        with mock.patch("partners.m1_client.login", return_value="token-partner"):
+            response = self.client.post(
+                reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
+            )
+
+        self.assertContains(response, "Akun ini tidak memiliki akses administrator.")
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_sign_in_with_m1_portal_token(self):
+        self.sign_out()
+        url = reverse("partner_ui:admin-login-m1")
+        target = reverse("partner_ui:partner-management-list")
+
+        self.assertRedirects(self.client.post(url, {"token": "token-portal", "next": target}), target)
+        self.assertEqual(self.client.session["m1_token"], "token-portal")
+        outside = self.client.post(url, {"token": "token-portal", "next": "https://jahat.test/"})
+        self.assertRedirects(outside, reverse("partner_ui:admin-dashboard"))
+
+    def test_portal_sign_in_needs_csrf_and_valid_token(self):
+        url = reverse("partner_ui:admin-login-m1")
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(url, {"token": "token-portal"}).status_code, 403)
+        self.sign_out()
+        self.get_me.return_value = None
+        self.assertEqual(self.client.post(url, {"token": "palsu"}).status_code, 200)
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_logout_revokes_only_tokens_made_by_m3(self):
+        with mock.patch("partners.m1_client.logout") as logout:
+            self.client.post(reverse("partner_ui:admin-logout"))
+            logout.assert_not_called()
+            self.assertNotIn("m1_token", self.client.session)
+            with mock.patch("partners.m1_client.login", return_value="token-baru"):
+                self.client.post(
+                    reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
+                )
+            self.client.post(reverse("partner_ui:admin-logout"))
+            logout.assert_called_once_with("token-baru")
+
+    def test_expired_token_and_m1_down(self):
+        url = reverse("partner_ui:admin-dashboard")
+        self.get_me.side_effect = M1Unavailable()
+        self.assertContains(self.client.get(url), MSG_M1_UNAVAILABLE, status_code=503)
+        self.get_me.side_effect = None
+        self.get_me.return_value = None
+        self.assertRedirects(
+            self.client.get(url), f"{reverse('partner_ui:admin-login')}?next={url}"
+        )
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_each_page_and_action_needs_its_own_slug(self):
+        cases = [
+            ("get", "admin-dashboard", [], "partner.vendor.view"),
+            ("get", "partner-verification-list", [], "partner.vendor.view"),
+            ("get", "partner-management-list", [], "partner.vendor.view"),
+            ("get", "partner-edit", [self.verified.pk], "partner.partnership.manage"),
+            ("post", "partner-verification-approve", [self.pending.pk], "partner.vendor.approve"),
+            ("post", "partner-verification-reject", [self.pending.pk], "partner.vendor.reject"),
+            ("post", "partner-suspend", [self.verified.pk], "partner.vendor.suspend"),
+            ("post", "partner-reactivate", [self.verified.pk], "partner.vendor.activate"),
+        ]
+        for method, name, args, slug in cases:
+            with self.subTest(name):
+                self.set_slugs(*[item for item in ALL_SLUGS if item != slug])
+                response = getattr(self.client, method)(
+                    reverse(f"partner_ui:{name}", args=args),
+                    {"alasan_penolakan": ALASAN, "alasan_penangguhan": ALASAN},
+                )
+                self.assertContains(response, MSG_FORBIDDEN, status_code=403)
+        self.pending.refresh_from_db()
+        self.verified.refresh_from_db()
+        self.assertEqual(self.pending.status, "pending")
+        self.assertEqual(self.verified.status, "terverifikasi")
+
+    def test_dashboard_summarizes_partner_states_and_has_admin_navigation(self):
+        response = self.client.get(reverse("partner_ui:admin-dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Total partner")
+        self.assertContains(response, "Partner aktif")
+        self.assertContains(response, "Verifikasi partner")
+        self.assertContains(response, "Kelola Partner")
+
+    def test_verification_list_and_pending_detail_show_decision_actions(self):
+        response = self.client.get(reverse("partner_ui:partner-verification-list"))
+        detail = self.client.get(
+            reverse("partner_ui:partner-verification-detail", args=[self.pending.pk])
+        )
+
+        self.assertContains(response, "Toko Menunggu")
+        self.assertContains(response, "Pratinjau &amp; verifikasi")
+        self.assertContains(detail, "Setujui")
+        self.assertContains(detail, "Tolak")
+        self.assertContains(detail, "Dokumen pendukung")
+
+    def test_approval_sets_verified_status_and_partner_enters_public_catalog(self):
+        response = self.client.post(
+            reverse("partner_ui:partner-verification-approve", args=[self.pending.pk])
+        )
+
+        self.assertRedirects(response, reverse("partner_ui:partner-verification-list"))
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, Partner.StatusPendaftaran.TERVERIFIKASI)
+        catalog = self.client.get("/api/m3/v1/partners/")
+        self.assertEqual(catalog.status_code, 200)
+        self.assertIn(self.pending.pk, [item["id"] for item in catalog.data["data"]])
+        log = PartnerStatusLog.objects.filter(partner=self.pending).order_by("-id").first()
+        self.assertEqual(log.admin_id, ME_ADMIN["user_id"])
+
+    @override_settings(M3_SERVICE_KEY="kunci-uji", M5_BASE_URL="https://m5.test")
+    def test_approval_creates_m1_account_and_sends_event(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("partner_ui:partner-verification-approve", args=[self.pending.pk])
+            )
+
+        self.create_user.assert_called_once()
+        self.assertEqual(self.create_user.call_args.args[0], "token-admin")
+        self.event_post.assert_called()
+
+    def test_approval_warns_when_m1_account_fails(self):
+        self.create_user.side_effect = M1RequestError(500, {})
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("partner_ui:partner-verification-approve", args=[self.pending.pk]),
+                follow=True,
+            )
+
+        self.assertIn("warning", [m.level_tag for m in response.context["messages"]])
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, "terverifikasi")
+
+    def test_action_on_wrong_status_shows_error(self):
+        response = self.client.post(
+            reverse("partner_ui:partner-verification-approve", args=[self.verified.pk]), follow=True
+        )
+
+        self.assertIn("error", [m.level_tag for m in response.context["messages"]])
+        self.create_user.assert_not_called()
+
+    def test_rejection_without_reason_keeps_pending_and_shows_error(self):
+        response = self.client.post(
+            reverse("partner_ui:partner-verification-reject", args=[self.pending.pk]),
+            {"alasan_penolakan": "   "},
+        )
+
+        self.assertContains(response, "Alasan penolakan wajib diisi.")
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, Partner.StatusPendaftaran.PENDING)
+
+    def test_rejection_saves_reason_and_hides_decision_actions_afterward(self):
+        response = self.client.post(
+            reverse("partner_ui:partner-verification-reject", args=[self.pending.pk]),
+            {"alasan_penolakan": "Dokumen identitas tidak terbaca."},
+        )
+
+        self.assertRedirects(response, reverse("partner_ui:partner-verification-list"))
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, Partner.StatusPendaftaran.DITOLAK)
+        self.assertEqual(self.pending.alasan_penolakan, "Dokumen identitas tidak terbaca.")
+        detail = self.client.get(
+            reverse("partner_ui:partner-verification-detail", args=[self.pending.pk])
+        )
+        self.assertNotContains(detail, "Setujui")
+        self.assertNotContains(detail, "Tolak")
+
+    def test_non_pending_registration_has_no_approval_actions(self):
+        response = self.client.get(
+            reverse("partner_ui:partner-verification-detail", args=[self.verified.pk])
+        )
+
+        self.assertNotContains(response, "Setujui")
+        self.assertNotContains(response, "Tolak")
+
+    def test_management_filters_partner_and_suspension_requires_reason(self):
+        response = self.client.get(
+            reverse("partner_ui:partner-management-list"),
+            {"partner_id": self.verified.pk, "category": "Produk", "status": "verified"},
+        )
+        self.assertContains(response, "Toko Aktif")
+        self.assertContains(response, "Tangguhkan")
+
+        rejected = self.client.post(
+            reverse("partner_ui:partner-suspend", args=[self.verified.pk]),
+            {"alasan_penangguhan": "  "},
+        )
+        self.assertContains(rejected, "Alasan penangguhan wajib diisi.")
+        self.verified.refresh_from_db()
+        self.assertEqual(self.verified.status, Partner.StatusPendaftaran.TERVERIFIKASI)
+
+    def test_suspension_and_reactivation_change_visibility(self):
+        suspended = self.client.post(
+            reverse("partner_ui:partner-suspend", args=[self.verified.pk]),
+            {"alasan_penangguhan": "Pelanggaran kebijakan platform."},
+        )
+
+        self.assertRedirects(suspended, reverse("partner_ui:partner-management-list"))
+        self.verified.refresh_from_db()
+        self.assertEqual(self.verified.status, Partner.StatusPendaftaran.DITANGGUHKAN)
+        self.assertEqual(self.verified.alasan_penangguhan, "Pelanggaran kebijakan platform.")
+
+        # Tanpa banding, partner tidak bisa diaktifkan kembali (aturan T23).
+        self.client.post(reverse("partner_ui:partner-reactivate", args=[self.verified.pk]))
+        self.verified.refresh_from_db()
+        self.assertEqual(self.verified.status, Partner.StatusPendaftaran.DITANGGUHKAN)
+
+        PartnerAppeal.objects.create(
+            partner=self.verified, isi_banding="Produk bermasalah sudah kami tarik."
+        )
+        activated = self.client.post(
+            reverse("partner_ui:partner-reactivate", args=[self.verified.pk])
+        )
+        self.assertRedirects(activated, reverse("partner_ui:partner-management-list"))
+        self.verified.refresh_from_db()
+        self.assertEqual(self.verified.status, Partner.StatusPendaftaran.TERVERIFIKASI)
+        self.assertIsNone(self.verified.alasan_penangguhan)
+
+    def test_partner_profile_can_be_edited_by_admin(self):
+        response = self.client.post(
+            reverse("partner_ui:partner-edit", args=[self.verified.pk]),
+            {
+                "nama_usaha": "Toko Aktif Diperbarui",
+                "kategori_usaha": "Jasa",
+                "deskripsi_usaha": "Layanan lokal berkualitas.",
+                "alamat_usaha": "Jl. Baru No. 2",
+                "nomor_telepon_usaha": "081234567890",
+                "email_usaha": self.verified.email_usaha,
+                "penanggung_jawab_nama": "Pemilik Baru",
+                "penanggung_jawab_nik": "3273010101010001",
+                "tempat_lahir": "Bandung",
+                "tanggal_lahir": "",
+            },
+        )
+
+        self.assertRedirects(response, reverse("partner_ui:partner-management-list"))
+        self.verified.refresh_from_db()
+        self.assertEqual(self.verified.nama_usaha, "Toko Aktif Diperbarui")
+        self.assertEqual(self.verified.kategori_usaha, Partner.KategoriUsaha.JASA)

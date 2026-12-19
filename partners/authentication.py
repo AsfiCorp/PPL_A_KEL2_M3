@@ -22,6 +22,10 @@ PERM_VENDOR_REJECT = "partner.vendor.reject"
 PERM_VENDOR_SUSPEND = "partner.vendor.suspend"
 PERM_VENDOR_ACTIVATE = "partner.vendor.activate"
 PERM_PARTNERSHIP_MANAGE = "partner.partnership.manage"
+M3_PERMISSIONS = frozenset({
+    PERM_VENDOR_VIEW, PERM_VENDOR_APPROVE, PERM_VENDOR_REJECT,
+    PERM_VENDOR_SUSPEND, PERM_VENDOR_ACTIVATE, PERM_PARTNERSHIP_MANAGE,
+})
 
 MSG_UNAUTHENTICATED = "Sesi tidak valid atau telah berakhir, silakan login kembali"
 MSG_FORBIDDEN = "Anda tidak memiliki akses untuk melakukan aksi ini"
@@ -65,6 +69,12 @@ class M1User:
         return f"M1User({self.user_id})"
 
 
+def user_from_token(token):
+    """M1User pemilik token, atau None kalau token ditolak M1. Bisa melempar M1Unavailable."""
+    me = get_me(token)
+    return None if me is None else M1User(me)
+
+
 class M1TokenAuthentication(authentication.BaseAuthentication):
     keyword = "Bearer"
 
@@ -77,12 +87,12 @@ class M1TokenAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed(MSG_UNAUTHENTICATED)
         token = parts[1]
         try:
-            me = get_me(token)
+            user = user_from_token(token)
         except M1Unavailable:
             raise M1ServiceUnavailable()
-        if me is None:
+        if user is None:
             raise exceptions.AuthenticationFailed(MSG_UNAUTHENTICATED)
-        return (M1User(me), token)
+        return (user, token)
 
     def authenticate_header(self, request):
         return self.keyword  # supaya DRF membalas 401, bukan 403

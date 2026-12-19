@@ -984,3 +984,289 @@ textarea.is-invalid {
         display: none;
     }
 }
+
+.registration-status-layout {
+    display: flex;
+    width: 100%;
+    max-width: none;
+    min-height: calc(100vh - 64px);
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    background-color: #F3F4F6;
+    padding: 28px 24px 48px;
+}
+
+.registration-status-layout .message-stack {
+    display: none;
+}
+
+.registration-status-page {
+    display: flex;
+    width: min(100%, 560px);
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.registration-status-page .status-card {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-radius: 16px;
+    padding: 32px 40px;
+}
+
+.registration-status-page .status-intro {
+    margin-bottom: 0;
+}
+
+.registration-status-page .status-icon {
+    margin-bottom: 16px;
+}
+
+.registration-status-page .status-icon.is-pending {
+    color: #B45309;
+}
+
+.registration-status-page .status-icon.is-rejected {
+    color: #DC2626;
+}
+
+.registration-status-page .status-icon.is-verified {
+    color: #16A34A;
+}
+
+.registration-status-page .status-icon.is-suspended {
+    color: #64748B;
+}
+
+.registration-status-page .status-icon svg {
+    color: inherit;
+}
+
+.registration-status-page .status-intro h1 {
+    margin: 0 auto 8px;
+    color: var(--text-main);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    line-height: 1.25;
+}
+
+.registration-status-page .status-intro p {
+    max-width: 500px;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.registration-status-page .status-rejection-reason {
+    margin-top: 24px;
+    border: 1px solid #FECACA;
+    border-radius: var(--radius-md);
+    background: #FEF2F2;
+    padding: 12px 16px;
+    color: #991B1B;
+    text-align: left;
+}
+
+.status-rejection-reason strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 13px;
+}
+
+.status-rejection-reason p {
+    margin: 0;
+    color: #1F2937;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.registration-status-page .status-information {
+    margin-top: 24px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+}
+
+.registration-status-page .status-information h2 {
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.registration-status-page .details-list {
+    margin: 0;
+}
+
+.registration-status-page .detail-row {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+}
+
+.registration-status-page .detail-row dt {
+    width: auto;
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.registration-status-page .detail-row dd {
+    min-width: 0;
+    color: var(--text-main);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.registration-status-page .detail-row dd::before {
+    display: none;
+}
+
+.registration-status-page .status-actions {
+    display: block;
+    margin-top: 24px;
+}
+
+.registration-status-page .status-actions .button {
+    width: 100%;
+    min-height: 46px;
+}
+
+.status-other-email {
+    align-self: center;
+    margin-top: 16px;
+    color: #334155;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.status-other-email:hover,
+.registration-lookup-back:hover {
+    color: var(--primary-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.registration-lookup-card {
+    width: min(100%, 560px);
+    margin: auto;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    padding: 32px 40px;
+    text-align: center;
+}
+
+.registration-lookup-icon {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    margin: 0 auto 16px;
+    color: var(--primary);
+}
+
+.registration-lookup-icon svg {
+    width: 48px;
+    height: 48px;
+}
+
+.registration-lookup-card h1 {
+    margin-bottom: 8px;
+    color: var(--text-main);
+    font-size: 26px;
+    line-height: 1.3;
+}
+
+.registration-lookup-card > p {
+    margin-bottom: 20px;
+    color: var(--text-muted);
+}
+
+.registration-lookup-error {
+    border: 1px solid #FECACA;
+    border-radius: var(--radius-sm);
+    background: #FEF2F2;
+    padding: 10px 12px;
+    color: #991B1B !important;
+    text-align: left;
+}
+
+.registration-lookup-form {
+    display: grid;
+    gap: 8px;
+    text-align: left;
+}
+
+.registration-lookup-form label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.registration-lookup-form input {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    padding: 0 12px;
+    color: var(--text-main);
+    font: inherit;
+}
+
+.registration-lookup-form .button {
+    min-height: 46px;
+    margin-top: 8px;
+}
+
+.registration-lookup-back {
+    display: inline-block;
+    margin-top: 18px;
+    color: #334155;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+@media (max-width: 768px) {
+    .registration-status-layout {
+        min-height: calc(100vh - 64px);
+        align-items: flex-start;
+        padding: 24px 16px 40px;
+    }
+
+    .registration-status-page .status-card,
+    .registration-lookup-card {
+        padding: 24px 20px;
+    }
+
+    .registration-status-page .status-intro h1 {
+        font-size: 23px;
+    }
+
+    .registration-status-page .detail-row {
+        grid-template-columns: 125px minmax(0, 1fr);
+        padding: 9px 0;
+    }
+}
+
+@media (max-width: 380px) {
+    .registration-status-layout {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .registration-status-page .status-card,
+    .registration-lookup-card {
+        padding: 20px 16px;
+    }
+
+    .registration-status-page .detail-row {
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 8px;
+        font-size: 13px;
+    }
+}

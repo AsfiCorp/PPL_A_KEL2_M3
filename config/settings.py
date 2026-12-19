@@ -203,6 +203,10 @@ if 'test' in sys.argv:
 else:
     SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 
+# Session menyimpan token M1 admin (T25): cookie hanya lewat HTTPS di production.
+SESSION_COOKIE_SECURE = bool(os.environ.get('VERCEL'))
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
 MESSAGE_STORAGE = 'django.contrib.messages.storage.cookie.CookieStorage'
 
 # Integrasi Modul 1 (T21): token dicek lewat GET {M1_BASE_URL}/api/m1/v1/me
