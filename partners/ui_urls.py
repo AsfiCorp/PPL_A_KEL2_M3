@@ -1,7 +1,6 @@
 from django.urls import path
 from django.contrib.auth.views import LogoutView
-from .admin_auth import AdminLoginView
-from . import admin_ui
+from . import admin_auth, admin_ui
 from . import views
 
 app_name = 'partner_ui'
@@ -9,12 +8,9 @@ app_name = 'partner_ui'
 urlpatterns = [
     path('', views.home, name='home'),
     path('keluar/', LogoutView.as_view(next_page='partner_ui:home'), name='logout'),
-    path('admin-login/', AdminLoginView.as_view(), name='admin-login'),
-    path(
-        'admin-logout/',
-        LogoutView.as_view(next_page='partner_ui:admin-login'),
-        name='admin-logout',
-    ),
+    path('admin-login/', admin_auth.admin_login, name='admin-login'),
+    path('admin-login/m1/', admin_auth.admin_login_m1, name='admin-login-m1'),
+    path('admin-logout/', admin_auth.admin_logout, name='admin-logout'),
     path('toko-saya/', views.my_store, name='my-store'),
     path('pendaftaran-partner/', views.register_partner, name='partner-registration'),
     path('pendaftaran-partner/status/', views.registration_status, name='registration-status'),

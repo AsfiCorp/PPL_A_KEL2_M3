@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'partners/admin_dashboard.css' %}">
     <script src="{% static 'partners/admin_dashboard.js' %}" defer></script>
+    <script src="{% static 'partners/m1_session.js' %}" defer></script>
 </head>
 <body class="admin-login-shell">
     <main class="admin-login-layout">
@@ -82,6 +83,11 @@
                     <input type="hidden" name="next" value="{{ next }}">
                     <label class="admin-login-remember"><input type="checkbox" name="remember_me" checked><span>Ingat saya</span></label>
                     <button class="admin-login-submit" type="submit">Masuk <span aria-hidden="true">→</span></button>
+                </form>
+                <form method="post" action="{% url 'partner_ui:admin-login-m1' %}" data-m1-login="{% if auto_login %}true{% else %}false{% endif %}" hidden>
+                    {% csrf_token %}
+                    <input type="hidden" name="token">
+                    <input type="hidden" name="next" value="{{ next }}">
                 </form>
                 <p class="admin-login-help">Akses administrator hanya untuk petugas yang berwenang. Hubungi pengelola jika Anda memerlukan akses.</p>
             </div>

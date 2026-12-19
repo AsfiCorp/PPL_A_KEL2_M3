@@ -1,25 +1,40 @@
-from django.contrib.auth import get_user_model
-from django.test import TestCase
+"""Test halaman admin M3 (T25, T26, T27) dengan login M1. M1 dan M5 selalu di-mock."""
+from unittest import mock
+
+from django.test import Client, override_settings
 from django.urls import reverse
 
-from .models import Partner, PartnerStatusLog
+from .authentication import MSG_FORBIDDEN, MSG_M1_UNAVAILABLE
+from .m1_client import M1RequestError, M1Unavailable
+from .models import Partner, PartnerAppeal, PartnerStatusLog
+from .passwords import encrypt_password
+from .tests_admin import ALL_SLUGS, ME_ADMIN, ME_PARTNER, AdminApiTestBase
+
+ALASAN = "Pelanggaran kebijakan platform."
 
 
-class PartnerAdminUITestCase(TestCase):
+class PartnerAdminUITestCase(AdminApiTestBase):
     def setUp(self):
-        user_model = get_user_model()
-        self.admin = user_model.objects.create_user(
-            username="partner-admin",
-            password="test-password",
-            is_staff=True,
-        )
-        self.client.force_login(self.admin)
+        super().setUp()
+        self.client = Client()
+        self.sign_in()
         self.pending = self.make_partner("pending", "Toko Menunggu")
         self.verified = self.make_partner(
             "verified",
             "Toko Aktif",
             status=Partner.StatusPendaftaran.TERVERIFIKASI,
         )
+
+    def sign_in(self):
+        session = self.client.session
+        session["m1_token"] = "token-admin"
+        session.save()
+
+    def sign_out(self):
+        self.client.cookies.clear()
+
+    def set_slugs(self, *slugs):
+        self.get_me.return_value = {**ME_ADMIN, "permissions": list(slugs)}
 
     def make_partner(self, suffix, name, status=Partner.StatusPendaftaran.PENDING, **extra):
         data = {
@@ -32,12 +47,13 @@ class PartnerAdminUITestCase(TestCase):
             "nama_lengkap": "Pemilik Contoh",
             "nik": "3273010101010001",
             "status": status,
+            "password_encrypted": encrypt_password("Rahasia123"),
         }
         data.update(extra)
         return Partner.objects.create(**data)
 
-    def test_staff_only_for_admin_pages(self):
-        self.client.logout()
+    def test_admin_pages_require_login(self):
+        self.sign_out()
         url = reverse("partner_ui:admin-dashboard")
 
         response = self.client.get(url)
@@ -47,36 +63,105 @@ class PartnerAdminUITestCase(TestCase):
             f"{reverse('partner_ui:admin-login')}?next={url}",
         )
 
-    def test_staff_can_sign_in_with_email_to_branded_admin_login(self):
-        self.admin.email = "admin@example.test"
-        self.admin.save(update_fields=["email"])
-        self.client.logout()
-
+    def test_sign_in_with_m1_account(self):
+        self.sign_out()
         page = self.client.get(reverse("partner_ui:admin-login"))
-        response = self.client.post(
-            reverse("partner_ui:admin-login"),
-            {"username": "admin@example.test", "password": "test-password"},
-        )
+        with mock.patch("partners.m1_client.login", return_value="token-baru") as login:
+            response = self.client.post(
+                reverse("partner_ui:admin-login"),
+                {"username": "admin@example.test", "password": "rahasia"},
+            )
 
         self.assertContains(page, "Portal administrator")
+        login.assert_called_once_with("admin@example.test", "rahasia")
         self.assertRedirects(response, reverse("partner_ui:admin-dashboard"))
-        self.assertIn("_auth_user_id", self.client.session)
+        self.assertEqual(self.client.session["m1_token"], "token-baru")
 
-    def test_non_staff_account_cannot_sign_in_to_admin(self):
-        user = get_user_model().objects.create_user(
-            username="partner-user",
-            email="partner@example.test",
-            password="test-password",
-        )
-        self.client.logout()
+    def test_wrong_password_and_m1_down_show_message(self):
+        self.sign_out()
+        url, data = reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
+        with mock.patch("partners.m1_client.login", return_value=None):
+            self.assertContains(self.client.post(url, data), "Email atau kata sandi salah.")
+        with mock.patch("partners.m1_client.login", side_effect=M1Unavailable()):
+            self.assertContains(self.client.post(url, data), MSG_M1_UNAVAILABLE)
+        self.assertNotIn("m1_token", self.client.session)
 
-        response = self.client.post(
-            reverse("partner_ui:admin-login"),
-            {"username": user.email, "password": "test-password"},
-        )
+    def test_account_without_m3_permission_cannot_sign_in(self):
+        self.sign_out()
+        self.get_me.return_value = ME_PARTNER
+        with mock.patch("partners.m1_client.login", return_value="token-partner"):
+            response = self.client.post(
+                reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
+            )
 
         self.assertContains(response, "Akun ini tidak memiliki akses administrator.")
-        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_sign_in_with_m1_portal_token(self):
+        self.sign_out()
+        url = reverse("partner_ui:admin-login-m1")
+        target = reverse("partner_ui:partner-management-list")
+
+        self.assertRedirects(self.client.post(url, {"token": "token-portal", "next": target}), target)
+        self.assertEqual(self.client.session["m1_token"], "token-portal")
+        outside = self.client.post(url, {"token": "token-portal", "next": "https://jahat.test/"})
+        self.assertRedirects(outside, reverse("partner_ui:admin-dashboard"))
+
+    def test_portal_sign_in_needs_csrf_and_valid_token(self):
+        url = reverse("partner_ui:admin-login-m1")
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(url, {"token": "token-portal"}).status_code, 403)
+        self.sign_out()
+        self.get_me.return_value = None
+        self.assertEqual(self.client.post(url, {"token": "palsu"}).status_code, 200)
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_logout_revokes_only_tokens_made_by_m3(self):
+        with mock.patch("partners.m1_client.logout") as logout:
+            self.client.post(reverse("partner_ui:admin-logout"))
+            logout.assert_not_called()
+            self.assertNotIn("m1_token", self.client.session)
+            with mock.patch("partners.m1_client.login", return_value="token-baru"):
+                self.client.post(
+                    reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
+                )
+            self.client.post(reverse("partner_ui:admin-logout"))
+            logout.assert_called_once_with("token-baru")
+
+    def test_expired_token_and_m1_down(self):
+        url = reverse("partner_ui:admin-dashboard")
+        self.get_me.side_effect = M1Unavailable()
+        self.assertContains(self.client.get(url), MSG_M1_UNAVAILABLE, status_code=503)
+        self.get_me.side_effect = None
+        self.get_me.return_value = None
+        self.assertRedirects(
+            self.client.get(url), f"{reverse('partner_ui:admin-login')}?next={url}"
+        )
+        self.assertNotIn("m1_token", self.client.session)
+
+    def test_each_page_and_action_needs_its_own_slug(self):
+        cases = [
+            ("get", "admin-dashboard", [], "partner.vendor.view"),
+            ("get", "partner-verification-list", [], "partner.vendor.view"),
+            ("get", "partner-management-list", [], "partner.vendor.view"),
+            ("get", "partner-edit", [self.verified.pk], "partner.partnership.manage"),
+            ("post", "partner-verification-approve", [self.pending.pk], "partner.vendor.approve"),
+            ("post", "partner-verification-reject", [self.pending.pk], "partner.vendor.reject"),
+            ("post", "partner-suspend", [self.verified.pk], "partner.vendor.suspend"),
+            ("post", "partner-reactivate", [self.verified.pk], "partner.vendor.activate"),
+        ]
+        for method, name, args, slug in cases:
+            with self.subTest(name):
+                self.set_slugs(*[item for item in ALL_SLUGS if item != slug])
+                response = getattr(self.client, method)(
+                    reverse(f"partner_ui:{name}", args=args),
+                    {"alasan_penolakan": ALASAN, "alasan_penangguhan": ALASAN},
+                )
+                self.assertContains(response, MSG_FORBIDDEN, status_code=403)
+        self.pending.refresh_from_db()
+        self.verified.refresh_from_db()
+        self.assertEqual(self.pending.status, "pending")
+        self.assertEqual(self.verified.status, "terverifikasi")
 
     def test_dashboard_summarizes_partner_states_and_has_admin_navigation(self):
         response = self.client.get(reverse("partner_ui:admin-dashboard"))
@@ -111,7 +196,38 @@ class PartnerAdminUITestCase(TestCase):
         self.assertEqual(catalog.status_code, 200)
         self.assertIn(self.pending.pk, [item["id"] for item in catalog.data["data"]])
         log = PartnerStatusLog.objects.filter(partner=self.pending).order_by("-id").first()
-        self.assertEqual(log.admin_id, self.admin.pk)
+        self.assertEqual(log.admin_id, ME_ADMIN["user_id"])
+
+    @override_settings(M3_SERVICE_KEY="kunci-uji", M5_BASE_URL="https://m5.test")
+    def test_approval_creates_m1_account_and_sends_event(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("partner_ui:partner-verification-approve", args=[self.pending.pk])
+            )
+
+        self.create_user.assert_called_once()
+        self.assertEqual(self.create_user.call_args.args[0], "token-admin")
+        self.event_post.assert_called()
+
+    def test_approval_warns_when_m1_account_fails(self):
+        self.create_user.side_effect = M1RequestError(500, {})
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("partner_ui:partner-verification-approve", args=[self.pending.pk]),
+                follow=True,
+            )
+
+        self.assertIn("warning", [m.level_tag for m in response.context["messages"]])
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, "terverifikasi")
+
+    def test_action_on_wrong_status_shows_error(self):
+        response = self.client.post(
+            reverse("partner_ui:partner-verification-approve", args=[self.verified.pk]), follow=True
+        )
+
+        self.assertIn("error", [m.level_tag for m in response.context["messages"]])
+        self.create_user.assert_not_called()
 
     def test_rejection_without_reason_keeps_pending_and_shows_error(self):
         response = self.client.post(
@@ -174,6 +290,14 @@ class PartnerAdminUITestCase(TestCase):
         self.assertEqual(self.verified.status, Partner.StatusPendaftaran.DITANGGUHKAN)
         self.assertEqual(self.verified.alasan_penangguhan, "Pelanggaran kebijakan platform.")
 
+        # Tanpa banding, partner tidak bisa diaktifkan kembali (aturan T23).
+        self.client.post(reverse("partner_ui:partner-reactivate", args=[self.verified.pk]))
+        self.verified.refresh_from_db()
+        self.assertEqual(self.verified.status, Partner.StatusPendaftaran.DITANGGUHKAN)
+
+        PartnerAppeal.objects.create(
+            partner=self.verified, isi_banding="Produk bermasalah sudah kami tarik."
+        )
         activated = self.client.post(
             reverse("partner_ui:partner-reactivate", args=[self.verified.pk])
         )

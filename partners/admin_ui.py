@@ -1,14 +1,26 @@
+"""Halaman admin M3 (T25, T26, T27). Login dan hak akses dari M1, lihat admin_auth.py.
+
+Aksi setujui, tolak, tangguhkan, dan aktifkan menjalankan view API yang sama
+(admin_api.py), supaya aturan, akun M1, email, dan event ke M5 tidak berbeda.
+"""
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
-from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .admin_api import _file_url
-from .admin_auth import admin_staff_required
+from .admin_api import (
+    AdminPartnerActivateView,
+    AdminPartnerApproveView,
+    AdminPartnerRejectView,
+    AdminPartnerSuspendView,
+    _file_url,
+)
+from .admin_auth import SESSION_TOKEN, admin_page, error_page, session_expired
 from .admin_forms import AdminPartnerEditForm
+from .authentication import PERM_PARTNERSHIP_MANAGE, PERM_VENDOR_VIEW
 from .models import Partner, PartnerStatusLog
 
 
@@ -28,9 +40,7 @@ STATUS_LABELS = {
     "ditangguhkan": ("Ditangguhkan", "inactive"),
     "suspend": ("Ditangguhkan", "inactive"),
 }
-STATUS_REQUIRED = "Status partner tidak sesuai untuk aksi ini."
-REJECTION_REASON_REQUIRED = "Alasan penolakan wajib diisi."
-SUSPENSION_REASON_REQUIRED = "Alasan penangguhan wajib diisi."
+MSG_EMAIL_GAGAL = "Status partner sudah berubah, tetapi email ke partner gagal dikirim."
 
 
 def _status_meta(partner):
@@ -65,16 +75,37 @@ def _partner_detail_context(partner, **extra):
 
 def _admin_context(request, **context):
     return {
-        "admin_name": request.user.get_short_name() or request.user.get_username(),
+        "admin_name": request.m1_user.name or "Administrator",
         **context,
     }
 
 
-def _set_last_status_log_admin(partner, admin_id, previous_log_id):
-    PartnerStatusLog.objects.filter(
-        partner=partner,
-        id__gt=previous_log_id,
-    ).update(admin_id=admin_id)
+def _run_action(api_view, request, pk, done_url):
+    """Jalankan aksi lewat view API. Kembalikan (respons halaman, pesan error isian)."""
+    request.META["HTTP_AUTHORIZATION"] = f"Bearer {request.session[SESSION_TOKEN]}"
+    django_user = request.user
+    response = api_view.as_view()(request, pk=pk)
+    request.user = django_user  # DRF menimpanya dengan M1User, sedangkan template butuh user Django
+    body, status = response.data, response.status_code
+    if status == 200:
+        messages.success(request, body["message"])
+        m1_account = body.get("m1_account")
+        if m1_account and not m1_account["created"]:
+            messages.warning(request, m1_account["message"])
+        if body.get("email_terkirim") is False:
+            messages.warning(request, MSG_EMAIL_GAGAL)
+        return redirect(done_url), None
+    message = body["error"]["message"]
+    if status == 422:
+        return None, message
+    if status == 401:
+        return session_expired(request), None
+    if status == 404:
+        raise Http404(message)
+    if status in (403, 503):
+        return error_page(request, status, message), None
+    messages.error(request, message)
+    return redirect(done_url), None
 
 
 def _render_partner_list(request, mode, extra_context=None):
@@ -143,7 +174,7 @@ def _render_partner_list(request, mode, extra_context=None):
     return render(request, "partners/admin_partner_list.html", context)
 
 
-@admin_staff_required
+@admin_page(PERM_VENDOR_VIEW)
 def admin_dashboard(request):
     total = Partner.objects.count()
     verified = Partner.objects.filter(status__in=STATUS_FILTERS["verified"]).count()
@@ -181,12 +212,12 @@ def admin_dashboard(request):
     )
 
 
-@admin_staff_required
+@admin_page(PERM_VENDOR_VIEW)
 def partner_verification_list(request):
     return _render_partner_list(request, "verification")
 
 
-@admin_staff_required
+@admin_page(PERM_VENDOR_VIEW)
 def partner_management_list(request):
     extra = {}
     if request.method == "GET":
@@ -197,7 +228,7 @@ def partner_management_list(request):
     return _render_partner_list(request, "management", extra)
 
 
-@admin_staff_required
+@admin_page(PERM_VENDOR_VIEW)
 def partner_verification_detail(request, pk):
     partner = get_object_or_404(Partner, pk=pk)
     return render(
@@ -213,7 +244,7 @@ def partner_verification_detail(request, pk):
     )
 
 
-@admin_staff_required
+@admin_page(PERM_VENDOR_VIEW)
 def managed_partner_detail(request, pk):
     partner = get_object_or_404(
         Partner,
@@ -233,108 +264,60 @@ def managed_partner_detail(request, pk):
     )
 
 
-@admin_staff_required
+@admin_page()
 @require_POST
 def approve_partner(request, pk):
-    with transaction.atomic():
-        partner = get_object_or_404(Partner.objects.select_for_update(), pk=pk)
-        if partner.status != Partner.StatusPendaftaran.PENDING:
-            messages.error(request, STATUS_REQUIRED)
-            return redirect("partner_ui:partner-verification-detail", pk=partner.pk)
-        previous_log_id = partner.status_logs.order_by("-id").values_list("id", flat=True).first() or 0
-        partner.status = Partner.StatusPendaftaran.TERVERIFIKASI
-        partner.save()
-        _set_last_status_log_admin(partner, request.user.pk, previous_log_id)
-
-    messages.success(request, "Pendaftaran partner berhasil disetujui dan kini tampil sebagai partner terverifikasi.")
-    return redirect("partner_ui:partner-verification-list")
+    page, _ = _run_action(AdminPartnerApproveView, request, pk, "partner_ui:partner-verification-list")
+    return page
 
 
-@admin_staff_required
+@admin_page()
 @require_POST
 def reject_partner(request, pk):
-    reason = request.POST.get("alasan_penolakan", "").strip()
-    with transaction.atomic():
-        partner = get_object_or_404(Partner.objects.select_for_update(), pk=pk)
-        if partner.status != Partner.StatusPendaftaran.PENDING:
-            messages.error(request, STATUS_REQUIRED)
-            return redirect("partner_ui:partner-verification-detail", pk=partner.pk)
-        if not reason:
-            return render(
-                request,
-                "partners/admin_partner_detail.html",
-                _admin_context(
-                    request,
-                    page_title="Pratinjau pendaftaran partner",
-                    active_menu="partners",
-                    mode="verification",
-                    rejection_reason=request.POST.get("alasan_penolakan", ""),
-                    rejection_error=REJECTION_REASON_REQUIRED,
-                    **_partner_detail_context(partner),
-                ),
-            )
-
-        previous_log_id = partner.status_logs.order_by("-id").values_list("id", flat=True).first() or 0
-        partner.status = Partner.StatusPendaftaran.DITOLAK
-        partner.alasan_penolakan = reason
-        partner.password_encrypted = None
-        partner.save()
-        _set_last_status_log_admin(partner, request.user.pk, previous_log_id)
-
-    messages.success(request, "Pendaftaran partner berhasil ditolak.")
-    return redirect("partner_ui:partner-verification-list")
+    page, error = _run_action(AdminPartnerRejectView, request, pk, "partner_ui:partner-verification-list")
+    if page is not None:
+        return page
+    partner = get_object_or_404(Partner, pk=pk)
+    return render(
+        request,
+        "partners/admin_partner_detail.html",
+        _admin_context(
+            request,
+            page_title="Pratinjau pendaftaran partner",
+            active_menu="partners",
+            mode="verification",
+            rejection_reason=request.POST.get("alasan_penolakan", ""),
+            rejection_error=error,
+            **_partner_detail_context(partner),
+        ),
+    )
 
 
-@admin_staff_required
+@admin_page()
 @require_POST
 def suspend_partner(request, pk):
-    reason = request.POST.get("alasan_penangguhan", "").strip()
-    with transaction.atomic():
-        partner = get_object_or_404(Partner.objects.select_for_update(), pk=pk)
-        if partner.status not in STATUS_FILTERS["verified"]:
-            messages.error(request, STATUS_REQUIRED)
-            return redirect("partner_ui:partner-management-list")
-        if not reason:
-            return _render_partner_list(
-                request,
-                "management",
-                {
-                    "suspension_error": SUSPENSION_REASON_REQUIRED,
-                    "suspension_partner_id": str(partner.pk),
-                    "suspension_reason": request.POST.get("alasan_penangguhan", ""),
-                    "suspension_reason": request.POST.get("alasan_penangguhan", ""),
-                },
-            )
-
-        previous_log_id = partner.status_logs.order_by("-id").values_list("id", flat=True).first() or 0
-        partner.status = Partner.StatusPendaftaran.DITANGGUHKAN
-        partner.alasan_penangguhan = reason
-        partner.save()
-        _set_last_status_log_admin(partner, request.user.pk, previous_log_id)
-
-    messages.success(request, "Partner berhasil ditangguhkan dan tidak lagi ditampilkan di katalog.")
-    return redirect("partner_ui:partner-management-list")
+    page, error = _run_action(AdminPartnerSuspendView, request, pk, "partner_ui:partner-management-list")
+    if page is not None:
+        return page
+    return _render_partner_list(
+        request,
+        "management",
+        {
+            "suspension_error": error,
+            "suspension_partner_id": str(pk),
+            "suspension_reason": request.POST.get("alasan_penangguhan", ""),
+        },
+    )
 
 
-@admin_staff_required
+@admin_page()
 @require_POST
 def reactivate_partner(request, pk):
-    with transaction.atomic():
-        partner = get_object_or_404(Partner.objects.select_for_update(), pk=pk)
-        if partner.status not in STATUS_FILTERS["inactive"]:
-            messages.error(request, STATUS_REQUIRED)
-            return redirect("partner_ui:partner-management-list")
-        previous_log_id = partner.status_logs.order_by("-id").values_list("id", flat=True).first() or 0
-        partner.status = Partner.StatusPendaftaran.TERVERIFIKASI
-        partner.alasan_penangguhan = None
-        partner.save()
-        _set_last_status_log_admin(partner, request.user.pk, previous_log_id)
-
-    messages.success(request, "Partner berhasil diaktifkan kembali.")
-    return redirect("partner_ui:partner-management-list")
+    page, _ = _run_action(AdminPartnerActivateView, request, pk, "partner_ui:partner-management-list")
+    return page
 
 
-@admin_staff_required
+@admin_page(PERM_PARTNERSHIP_MANAGE)
 def edit_partner(request, pk):
     partner = get_object_or_404(
         Partner,
