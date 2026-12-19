@@ -10,8 +10,9 @@ from .m1_client import M1RequestError, M1Unavailable
 from .models import Partner, PartnerStatusLog
 from .passwords import MSG_PASSWORD_RULE, decrypt_password, encrypt_password, password_rule_error
 
-ADMIN_ROLE = "admin_m3"
-ME_ADMIN = {"user_id": 7, "name": "Admin M3", "role": ADMIN_ROLE, "division": None,
+ALL_SLUGS = ["partner.vendor.view", "partner.vendor.approve", "partner.vendor.reject",
+             "partner.vendor.suspend", "partner.vendor.activate", "partner.partnership.manage"]
+ME_ADMIN = {"user_id": 7, "name": "Admin M3", "role": "admin_partner", "permissions": ALL_SLUGS, "division": None,
             "partner_id": None, "unit_usaha_id": None, "is_super_admin": False}
 ME_PARTNER = {"user_id": 41, "name": "Toko Roti", "role": "partner", "division": None,
               "partner_id": 1, "unit_usaha_id": 1, "is_super_admin": False}
@@ -31,7 +32,6 @@ def make_partner(n, status="pending", unit=1, **extra):
     return Partner.objects.create(**data)
 
 
-@override_settings(M3_ADMIN_ROLE=ADMIN_ROLE)
 class AdminApiTestBase(TestCase):
     def setUp(self):
         cache.clear()
@@ -80,6 +80,39 @@ class AdminAccessTest(AdminApiTestBase):
         self.assertEqual(res.status_code, 403)
         p.refresh_from_db()
         self.assertEqual(p.status, "pending")
+
+
+class AdminSlugTest(AdminApiTestBase):
+    """Setiap API admin hanya terbuka dengan slug miliknya."""
+
+    ENDPOINTS = [
+        ("get", "partners", "partner.vendor.view"),
+        ("post", "partners/999/approve", "partner.vendor.approve"),
+        ("post", "partners/999/m1-account", "partner.vendor.approve"),
+        ("post", "partners/999/reject", "partner.vendor.reject"),
+        ("post", "partners/999/suspend", "partner.vendor.suspend"),
+        ("post", "partners/999/emails", "partner.vendor.suspend"),
+        ("post", "partners/999/activate", "partner.vendor.activate"),
+        ("post", "partners/999/reports/reject", "partner.partnership.manage"),
+        ("get", "appeals", "partner.partnership.manage"),
+        ("post", "appeals/999/reject", "partner.partnership.manage"),
+        ("get", "reports", "partner.partnership.manage"),
+    ]
+
+    def _status(self, method, path, slugs):
+        self.get_me.return_value = {**ME_ADMIN, "permissions": slugs}
+        return getattr(self.client, method)(f"/api/m3/v1/admin/{path}").status_code
+
+    def test_semua_rute_admin_tercakup(self):
+        from .admin_urls import urlpatterns
+        rute = {str(u.pattern).rstrip("/").replace("<int:pk>", "999") for u in urlpatterns}
+        self.assertEqual(rute, {path for _, path, _ in self.ENDPOINTS})
+
+    def test_slug_sendiri_diterima_slug_lain_ditolak(self):
+        for method, path, slug in self.ENDPOINTS:
+            with self.subTest(path=path):
+                self.assertNotIn(self._status(method, path, [slug]), (401, 403))
+                self.assertEqual(self._status(method, path, [s for s in ALL_SLUGS if s != slug]), 403)
 
 
 class AdminListTest(AdminApiTestBase):

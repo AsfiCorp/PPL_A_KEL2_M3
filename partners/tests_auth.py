@@ -19,15 +19,19 @@ from .authentication import (
     success,
 )
 
-ADMIN_ROLE = "admin_m3"
-ME_ADMIN = {"user_id": 7, "name": "Admin M3", "role": ADMIN_ROLE, "division": None,
+ALL_SLUGS = ["partner.vendor.view", "partner.vendor.approve", "partner.vendor.reject",
+             "partner.vendor.suspend", "partner.vendor.activate", "partner.partnership.manage"]
+ME_ADMIN = {"user_id": 7, "name": "Admin M3", "role": "admin_partner", "permissions": ALL_SLUGS, "division": None,
             "partner_id": None, "unit_usaha_id": None, "is_super_admin": False}
 ME_PARTNER = {"user_id": 41, "name": "Toko Roti", "role": "partner", "division": None,
               "partner_id": 1, "unit_usaha_id": 1, "is_super_admin": False}
-ME_SUPER = {**ME_ADMIN, "user_id": 1, "role": "super_admin", "is_super_admin": True}
+ME_SUPER = {**ME_ADMIN, "user_id": 1, "role": "administrator", "is_super_admin": True,
+            "permissions": ["iam.permission.manage", "iam.permission.submit"]}
 
 
 class _AdminView(M3AdminAPIView):
+    required_permission = "partner.vendor.view"
+
     def get(self, request):
         return success({"user_id": request.user.user_id})
 
@@ -51,7 +55,6 @@ def _call(view, token=None, header=None):
     return response, json.loads(response.content)
 
 
-@override_settings(M3_ADMIN_ROLE=ADMIN_ROLE)
 class M3AdminPermissionTest(SimpleTestCase):
     def setUp(self):
         patcher = mock.patch("partners.authentication.get_me")
@@ -82,7 +85,7 @@ class M3AdminPermissionTest(SimpleTestCase):
         self.assertEqual(res.status_code, 403)
         self.assertEqual(body, {"success": False, "error": {"code": "FORBIDDEN", "message": MSG_FORBIDDEN}})
 
-    def test_super_admin_tanpa_role_admin_m3_403(self):
+    def test_super_admin_tanpa_slug_partner_403(self):
         self.get_me.return_value = ME_SUPER
         res, _ = _call(_AdminView, token="t")
         self.assertEqual(res.status_code, 403)
@@ -100,10 +103,22 @@ class M3AdminPermissionTest(SimpleTestCase):
         self.assertEqual(res.status_code, 503)
         self.assertEqual(body, {"success": False, "error": {"code": "M1_UNAVAILABLE", "message": MSG_M1_UNAVAILABLE}})
 
-    @override_settings(M3_ADMIN_ROLE="")
-    def test_role_admin_belum_diatur_403(self):
+    def test_permissions_kosong_hilang_atau_rusak_403(self):
+        tanpa = {k: v for k, v in ME_ADMIN.items() if k != "permissions"}
+        for me in (tanpa, *({**ME_ADMIN, "permissions": p}
+                            for p in ([], None, "partner.vendor.view", ["partner.vendor.approve"], [None, {}]))):
+            with self.subTest(permissions=me.get("permissions", "tidak ada")):
+                self.get_me.return_value = me
+                res, _ = _call(_AdminView, token="t")
+                self.assertEqual(res.status_code, 403)
+
+    def test_view_tanpa_required_permission_403(self):
+        class LupaDiisi(M3AdminAPIView):
+            def get(self, request):
+                return success({})
+
         self.get_me.return_value = ME_ADMIN
-        res, _ = _call(_AdminView, token="t")
+        res, _ = _call(LupaDiisi, token="t")
         self.assertEqual(res.status_code, 403)
 
     def test_login_opsional_tanpa_token_200(self):

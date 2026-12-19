@@ -1,20 +1,27 @@
 """Login M1 di backend M3 dan hak akses admin M3 (T21).
 
 Cara pakai di view:
-    class AdminPartnerListView(M3AdminAPIView):       # login + hanya admin M3
-        ...
+    class AdminPartnerListView(M3AdminAPIView):       # login + wajib punya slug ini
+        required_permission = PERM_VENDOR_VIEW
     class AppealView(M1AuthAPIView):                   # login opsional (banding publik)
         permission_classes = [AllowAny]
 
 Jangan memakai SessionAuthentication di endpoint ini: token dikirim lewat
 header Authorization, bukan cookie, jadi tidak perlu CSRF.
 """
-from django.conf import settings
 from rest_framework import authentication, exceptions, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView, exception_handler
 
 from .m1_client import M1Unavailable, get_me
+
+# Hak akses admin M3 (Kontrak Slug RBAC M1 v1.1). Dibuat dan dipasang ke role di M1.
+PERM_VENDOR_VIEW = "partner.vendor.view"
+PERM_VENDOR_APPROVE = "partner.vendor.approve"
+PERM_VENDOR_REJECT = "partner.vendor.reject"
+PERM_VENDOR_SUSPEND = "partner.vendor.suspend"
+PERM_VENDOR_ACTIVATE = "partner.vendor.activate"
+PERM_PARTNERSHIP_MANAGE = "partner.partnership.manage"
 
 MSG_UNAUTHENTICATED = "Sesi tidak valid atau telah berakhir, silakan login kembali"
 MSG_FORBIDDEN = "Anda tidak memiliki akses untuk melakukan aksi ini"
@@ -42,11 +49,13 @@ class M1User:
         self.partner_id = me.get("partner_id")
         self.unit_usaha_id = me.get("unit_usaha_id")
         self.is_super_admin = bool(me.get("is_super_admin"))
+        slugs = me.get("permissions")
+        self.permissions = frozenset(
+            s for s in slugs if isinstance(s, str)
+        ) if isinstance(slugs, list) else frozenset()
 
-    @property
-    def is_m3_admin(self):
-        admin_role = getattr(settings, "M3_ADMIN_ROLE", "")
-        return bool(admin_role) and self.role == admin_role
+    def has_m3_permission(self, slug):
+        return bool(slug) and slug in self.permissions
 
     @property
     def is_partner(self):
@@ -79,8 +88,12 @@ class M1TokenAuthentication(authentication.BaseAuthentication):
         return self.keyword  # supaya DRF membalas 401, bukan 403
 
 
-class IsM3Admin(permissions.BasePermission):
-    """Admin M3 dikenali dari `role` di `/me` (env M3_ADMIN_ROLE, kode dari M1)."""
+class HasM3Permission(permissions.BasePermission):
+    """Slug `required_permission` milik view harus ada di `permissions` dari `/me` M1.
+
+    View tanpa `required_permission` selalu ditolak, supaya tidak ada API admin
+    yang terbuka karena lupa diisi.
+    """
 
     message = MSG_FORBIDDEN
 
@@ -88,7 +101,8 @@ class IsM3Admin(permissions.BasePermission):
         user = request.user
         if not getattr(user, "is_authenticated", False):
             raise exceptions.NotAuthenticated(MSG_UNAUTHENTICATED)
-        return getattr(user, "is_m3_admin", False)
+        check = getattr(user, "has_m3_permission", None)
+        return bool(check and check(getattr(view, "required_permission", None)))
 
 
 _CODE_BY_STATUS = {
@@ -177,9 +191,10 @@ class M1AuthAPIView(APIView):
 
 
 class M3AdminAPIView(M1AuthAPIView):
-    """Dasar view admin M3: wajib login M1 dan role admin M3."""
+    """Dasar view admin M3: wajib login M1 dan punya hak akses `required_permission`."""
 
-    permission_classes = [IsM3Admin]
+    permission_classes = [HasM3Permission]
+    required_permission = None
 
 
 def success(data=None, message=None, status_code=status.HTTP_200_OK, **extra):
