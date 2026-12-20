@@ -249,7 +249,9 @@ class PartnerAdminUITestCase(AdminApiTestBase):
             reverse("partner_ui:partner-verification-detail", args=[self.pending.pk])
         )
         self.assertContains(detail, "•••• •••• •••• 0001")
-        self.assertNotContains(detail, self.pending.nik)
+        # Nomor lengkap hanya ada di tombol mata, bukan di teks halaman.
+        self.assertContains(detail, self.pending.nik, count=1)
+        self.assertContains(detail, f'data-nik-toggle data-full="{self.pending.nik}"')
 
     def test_action_on_wrong_status_shows_error(self):
         response = self.client.post(

@@ -52,6 +52,17 @@
         });
     }
 
+    document.querySelectorAll('[data-nik-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const reveal = button.getAttribute('aria-pressed') !== 'true';
+            const label = reveal ? 'Sembunyikan NIK' : 'Tampilkan NIK';
+            button.parentElement.querySelector('[data-nik-value]').textContent = reveal ? button.dataset.full : button.dataset.masked;
+            button.setAttribute('aria-pressed', String(reveal));
+            button.setAttribute('aria-label', label);
+            button.title = label;
+        });
+    });
+
     document.querySelectorAll('[data-password-toggle]').forEach((button) => {
         button.addEventListener('click', () => {
             const input = button.closest('.admin-login-input-wrap')?.querySelector('input');

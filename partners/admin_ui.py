@@ -58,9 +58,13 @@ def _status_meta(partner):
     return partner
 
 
+def _full_nik(partner):
+    return partner.penanggung_jawab_nik or partner.nik or ""
+
+
 def _masked_nik(partner):
-    """Hanya 4 angka terakhir, sesuai Figma T19. Nomor lengkap terlihat di foto KTP."""
-    nik = partner.penanggung_jawab_nik or partner.nik or ""
+    """Hanya 4 angka terakhir, sesuai Figma T19. Admin bisa membukanya dengan tombol mata."""
+    nik = _full_nik(partner)
     return f"•••• •••• •••• {nik[-4:]}" if nik else "—"
 
 
@@ -68,6 +72,7 @@ def _partner_detail_context(partner, **extra):
     return {
         "partner": _status_meta(partner),
         "account_email": partner.email_login,
+        "full_nik": _full_nik(partner),
         "masked_nik": _masked_nik(partner),
         "profile_url": _file_url(partner.profil_usaha),
         "ktp_url": _file_url(partner.foto_ktp) or _file_url(partner.ktp),

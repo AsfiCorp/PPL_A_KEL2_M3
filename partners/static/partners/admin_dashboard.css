@@ -1451,6 +1451,36 @@ body.admin-shell {
     grid-column: 1 / -1;
 }
 
+.admin-nik {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+/* Area klik 24px, tanpa menambah tinggi baris. */
+.admin-nik-toggle {
+    display: inline-grid;
+    width: 24px;
+    height: 24px;
+    margin-block: -4px;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    padding: 0;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.admin-nik-toggle:hover {
+    color: var(--text);
+}
+
+.admin-nik-toggle[aria-pressed="false"] .icon-eye-off,
+.admin-nik-toggle[aria-pressed="true"] .icon-eye {
+    display: none;
+}
+
 .admin-profile-link {
     display: flex;
     justify-content: space-between;
