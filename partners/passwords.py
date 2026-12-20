@@ -13,10 +13,9 @@ import re
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 
-MSG_PASSWORD_RULE = (
-    "Password minimal 8 karakter, maksimal 72 byte, mengandung huruf dan angka, "
-    "dan tidak sama dengan email."
-)
+MSG_PASSWORD_RULE = "Password minimal 8 karakter dan mengandung kombinasi huruf serta angka."
+MSG_PASSWORD_PANJANG = "Password terlalu panjang, maksimal 72 karakter."
+MSG_PASSWORD_EMAIL = "Password tidak boleh sama dengan email."
 
 
 class PasswordDecryptError(Exception):
@@ -30,12 +29,14 @@ def password_rule_error(password, emails=()):
     value = str(password)
     if (
         len(value) < 8
-        or len(value.encode("utf-8")) > 72
         or not re.search(r"[A-Za-z]", value)
         or not re.search(r"\d", value)
-        or any(e and value.lower() == str(e).strip().lower() for e in emails)
     ):
         return MSG_PASSWORD_RULE
+    if len(value.encode("utf-8")) > 72:  # batas bcrypt di M1
+        return MSG_PASSWORD_PANJANG
+    if any(e and value.lower() == str(e).strip().lower() for e in emails):
+        return MSG_PASSWORD_EMAIL
     return None
 
 

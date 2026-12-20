@@ -165,7 +165,6 @@
 
         // Aturan dan pesan di bawah sama dengan backend (validators.py, passwords.py, serializers.py).
         const MAX_FILE_BYTES = 5 * 1024 * 1024;
-        const MSG_PASSWORD = 'Password minimal 8 karakter, maksimal 72 byte, mengandung huruf dan angka, dan tidak sama dengan email.';
 
         const failField = (name, message) => {
             const field = registrationForm.elements.namedItem(name);
@@ -190,11 +189,15 @@
             });
         };
 
-        const passwordIsValid = (password, email) => password.length >= 8
-            && new TextEncoder().encode(password).length <= 72
-            && /[A-Za-z]/.test(password)
-            && /\d/.test(password)
-            && password.toLowerCase() !== email.trim().toLowerCase();
+        const passwordError = (password, email) => {
+            if (!password) return 'Password wajib diisi.';
+            if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+                return 'Password minimal 8 karakter dan mengandung kombinasi huruf serta angka.';
+            }
+            if (new TextEncoder().encode(password).length > 72) return 'Password terlalu panjang, maksimal 72 karakter.';
+            if (password.toLowerCase() === email.trim().toLowerCase()) return 'Password tidak boleh sama dengan email.';
+            return null;
+        };
 
         const fileError = (name, label) => {
             const file = registrationForm.elements.namedItem(name)?.files?.[0];
@@ -387,9 +390,8 @@
                     setFieldError(emailField, registrationForm.querySelector('[data-field-errors="account_email"]'), 'Format email tidak valid. Masukkan email dengan format yang benar.');
                     isValid = false;
                 }
-                if (!passwordIsValid(passField.value, emailField.value)) {
-                    isValid = failField('password', MSG_PASSWORD);
-                }
+                const passwordMessage = passwordError(passField.value, emailField.value);
+                if (passwordMessage) isValid = failField('password', passwordMessage);
                 if (!confirmField || confirmField.value !== (passField ? passField.value : '')) {
                     setFieldError(confirmField, registrationForm.querySelector('[data-field-errors="confirm_password"]'), 'Konfirmasi password tidak sesuai.');
                     isValid = false;

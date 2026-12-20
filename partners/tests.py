@@ -813,14 +813,14 @@ class PartnerValidationTask5_2TestCase(APITestCase):
 
     def test_password_sama_dengan_email_rejected(self):
         """Aturan M1 (T22): password tidak boleh sama dengan email."""
-        from partners.passwords import MSG_PASSWORD_RULE
+        from partners.passwords import MSG_PASSWORD_EMAIL
         payload = self.base_payload.copy()
         payload["email_usaha"] = "toko99@example.com"
         payload["password"] = "toko99@example.com"
 
         response = self.client.post(self.v1_url, data=payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
-        self.assertEqual(response.data['error']['fields']['password'], MSG_PASSWORD_RULE)
+        self.assertEqual(response.data['error']['fields']['password'], MSG_PASSWORD_EMAIL)
         self.assertFalse(Partner.objects.filter(email_usaha="toko99@example.com").exists())
 
     def test_password_lebih_dari_72_byte_rejected(self):

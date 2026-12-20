@@ -8,7 +8,10 @@ from rest_framework.test import APIClient
 from .admin_api import MSG_ALASAN_PENOLAKAN_WAJIB, MSG_INVALID_TRANSITION, MSG_NOT_FOUND
 from .m1_client import M1RequestError, M1Unavailable
 from .models import Partner, PartnerStatusLog
-from .passwords import MSG_PASSWORD_RULE, decrypt_password, encrypt_password, password_rule_error
+from .passwords import (
+    MSG_PASSWORD_EMAIL, MSG_PASSWORD_PANJANG, MSG_PASSWORD_RULE,
+    decrypt_password, encrypt_password, password_rule_error,
+)
 
 ALL_SLUGS = ["partner.vendor.view", "partner.vendor.approve", "partner.vendor.reject",
              "partner.vendor.suspend", "partner.vendor.activate", "partner.partnership.manage"]
@@ -376,10 +379,11 @@ class PasswordRuleTest(TestCase):
 
     def test_aturan_password_m1(self):
         self.assertIsNone(password_rule_error("Rahasia123", emails=("a@contoh.com",)))
-        for bad in ("Pendek1", "tanpaangka", "12345678", "a1" * 37):  # 74 byte
+        for bad in ("Pendek1", "tanpaangka", "12345678"):
             self.assertEqual(password_rule_error(bad), MSG_PASSWORD_RULE, bad)
+        self.assertEqual(password_rule_error("a1" * 37), MSG_PASSWORD_PANJANG)  # 74 byte
         self.assertEqual(password_rule_error("toko1@contoh.com", emails=("Toko1@contoh.com",)),
-                         MSG_PASSWORD_RULE)
+                         MSG_PASSWORD_EMAIL)
 
     def test_enkripsi_bolak_balik_dan_tidak_berupa_teks_asli(self):
         token = encrypt_password("Rahasia123")
