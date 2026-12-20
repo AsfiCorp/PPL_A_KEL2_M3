@@ -6,6 +6,8 @@ masuk ke rute biasa. Yang berubah hanya URL yang dibuat Django di halaman.
 from django.test import TestCase, override_settings
 from django.urls import set_script_prefix
 
+from .tests_admin import make_partner
+
 
 class BasePathKosongTestCase(TestCase):
     """Lokal dan domain M3 langsung: M3_BASE_PATH kosong, link tanpa awalan."""
@@ -44,8 +46,11 @@ class BasePathM3TestCase(TestCase):
         self.assertContains(res, '<body data-base="/m3/">')
 
     def test_redirect_memakai_awalan_m3(self):
-        res = self.client.get('/pendaftaran-partner/status/')
-        self.assertRedirects(res, '/m3/pendaftaran-partner/', fetch_redirect_response=False)
+        session = self.client.session
+        session['partner_application_id'] = make_partner('base-path').pk
+        session.save()
+        res = self.client.get('/pendaftaran-partner/')
+        self.assertRedirects(res, '/m3/pendaftaran-partner/status/', fetch_redirect_response=False)
 
     def test_form_pendaftaran_mengirim_ke_awalan_m3(self):
         res = self.client.get('/pendaftaran-partner/')

@@ -7,6 +7,7 @@
     <div>
         <h1>Pendaftaran Partner</h1>
         <p>Lengkapi informasi usaha Anda untuk bergabung sebagai Partner Araya Business Hub.</p>
+        <p class="status-check-link">Sudah pernah mendaftar? <a href="{% url 'partner_ui:registration-status' %}?lookup=1">Cek Status Pendaftaran</a></p>
     </div>
 </section>
 
@@ -15,6 +16,8 @@
     method="post"
     action="{% url 'partner_ui:partner-registration' %}"
     enctype="multipart/form-data"
+    data-check-email-url="{% url 'partner_ui:check-email' %}"
+    data-status-url="{% url 'partner_ui:registration-status' %}"
     novalidate
 >
     {% csrf_token %}
@@ -49,8 +52,37 @@
         </li>
     </ol>
 
+    <!-- Langkah 1: Akun -->
+    <section class="registration-step" data-step="1" aria-labelledby="step-1-title">
+        <fieldset class="form-fieldset">
+            <legend id="step-1-title">Akun</legend>
+            <p class="step-description">Buat akun untuk mengakses Araya Business Hub.</p>
+            <div class="form-grid form-grid-single">
+                <div class="form-field form-field-wide">
+                    <label for="id_account_email">Email <span class="required-mark" aria-label="wajib diisi">*</span></label>
+                    <input class="form-control" id="id_account_email" name="account_email" type="email" autocomplete="email" placeholder="Masukkan alamat email Anda" required>
+                    <div class="field-errors" data-field-errors="account_email"></div>
+                </div>
+                <div class="form-field form-field-wide">
+                    <label for="id_password">Password <span class="required-mark" aria-label="wajib diisi">*</span></label>
+                    <input class="form-control" id="id_password" name="password" type="password" autocomplete="new-password" placeholder="Masukkan password Anda" required>
+                    <div class="field-errors" data-field-errors="password"></div>
+                </div>
+                <div class="form-field form-field-wide">
+                    <label for="id_confirm_password">Konfirmasi Password <span class="required-mark" aria-label="wajib diisi">*</span></label>
+                    <input class="form-control" id="id_confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Masukkan kembali password Anda" required>
+                    <div class="field-errors" data-field-errors="confirm_password"></div>
+                </div>
+            </div>
+            <div class="step-actions">
+                <a href="{% url 'partner_ui:home' %}" class="button button-secondary">Batal</a>
+                <button class="button button-primary" type="button" data-step-next>Lanjutkan</button>
+            </div>
+        </fieldset>
+    </section>
+
     <!-- Langkah 2: Informasi Usaha -->
-    <section class="registration-step" data-step="2" aria-labelledby="step-2-title">
+    <section class="registration-step" data-step="2" aria-labelledby="step-2-title" hidden>
         <fieldset class="form-fieldset">
             <legend id="step-2-title">Informasi Usaha</legend>
             <div class="form-grid">
@@ -95,15 +127,15 @@
                             <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 14v5h14v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </span>
                         <strong>Pilih gambar</strong>
-                        <span>Klik untuk memilih file PNG, JPG, atau SVG</span>
+                        <span>Klik untuk memilih file PNG atau JPG, maksimal 5 MB</span>
                         <div class="upload-preview" hidden></div>
-                        <input id="id_profil_usaha" name="profil_usaha" type="file" accept="image/png,image/jpeg,image/jpg,image/svg+xml">
+                        <input id="id_profil_usaha" name="profil_usaha" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
                     </div>
                     <div class="field-errors" data-field-errors="profil_usaha"></div>
                 </div>
             </div>
             <div class="step-actions">
-                <a href="{% url 'partners:home' %}" class="button button-secondary">Batal</a>
+                <button class="button button-secondary" type="button" data-step-back>Kembali</button>
                 <button class="button button-primary" type="button" data-step-next>Lanjutkan</button>
             </div>
         </fieldset>
@@ -142,9 +174,9 @@
                             <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 14v5h14v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </span>
                         <strong>Unggah File</strong>
-                        <span>Klik untuk memilih file PNG, JPG atau PDF</span>
+                        <span>Klik untuk memilih file PNG atau JPG, maksimal 5 MB</span>
                         <div class="upload-preview" hidden></div>
-                        <input id="id_ktp" name="ktp" type="file" accept="image/png,image/jpeg,image/jpg,.pdf" required>
+                        <input id="id_ktp" name="ktp" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required>
                     </div>
                     <div class="field-errors" data-field-errors="ktp"></div>
                 </div>
@@ -155,40 +187,11 @@
                             <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 14v5h14v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </span>
                         <strong>Unggah File</strong>
-                        <span>Klik untuk memilih file PNG, JPG atau PDF</span>
+                        <span>Klik untuk memilih file PNG atau JPG, maksimal 5 MB</span>
                         <div class="upload-preview" hidden></div>
-                        <input id="id_foto_pemegang_ktp" name="foto_pemegang_ktp" type="file" accept="image/png,image/jpeg,image/jpg,.pdf" required>
+                        <input id="id_foto_pemegang_ktp" name="foto_pemegang_ktp" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required>
                     </div>
                     <div class="field-errors" data-field-errors="foto_pemegang_ktp"></div>
-                </div>
-            </div>
-            <div class="step-actions">
-                <button class="button button-secondary" type="button" data-step-back>Kembali</button>
-                <button class="button button-primary" type="button" data-step-next>Lanjutkan</button>
-            </div>
-        </fieldset>
-    </section>
-
-    <!-- Langkah 1: Akun -->
-    <section class="registration-step" data-step="1" aria-labelledby="step-1-title" hidden>
-        <fieldset class="form-fieldset">
-            <legend id="step-1-title">Akun</legend>
-            <p class="step-description">Buat akun untuk mengakses Araya Business Hub.</p>
-            <div class="form-grid form-grid-single">
-                <div class="form-field form-field-wide">
-                    <label for="id_account_email">Email <span class="required-mark" aria-label="wajib diisi">*</span></label>
-                    <input class="form-control" id="id_account_email" name="account_email" type="email" autocomplete="email" placeholder="Masukkan alamat email Anda" required>
-                    <div class="field-errors" data-field-errors="account_email"></div>
-                </div>
-                <div class="form-field form-field-wide">
-                    <label for="id_password">Password <span class="required-mark" aria-label="wajib diisi">*</span></label>
-                    <input class="form-control" id="id_password" name="password" type="password" autocomplete="new-password" placeholder="Masukkan password Anda" required>
-                    <div class="field-errors" data-field-errors="password"></div>
-                </div>
-                <div class="form-field form-field-wide">
-                    <label for="id_confirm_password">Konfirmasi Password <span class="required-mark" aria-label="wajib diisi">*</span></label>
-                    <input class="form-control" id="id_confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Masukkan kembali password Anda" required>
-                    <div class="field-errors" data-field-errors="confirm_password"></div>
                 </div>
             </div>
             <div class="step-actions">

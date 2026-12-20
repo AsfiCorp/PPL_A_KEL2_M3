@@ -1270,3 +1270,15 @@ textarea.is-invalid {
         font-size: 13px;
     }
 }
+
+/* Tautan ke Cek Status di beranda dan halaman pendaftaran (T38) */
+.status-check-link {
+    margin-top: 16px;
+    font-size: 15px;
+}
+
+.status-check-link a {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: underline;
+}
