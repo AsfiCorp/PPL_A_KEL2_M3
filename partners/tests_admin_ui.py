@@ -144,7 +144,6 @@ class PartnerAdminUITestCase(AdminApiTestBase):
             ("get", "admin-dashboard", [], "partner.vendor.view"),
             ("get", "partner-verification-list", [], "partner.vendor.view"),
             ("get", "partner-management-list", [], "partner.vendor.view"),
-            ("get", "partner-edit", [self.verified.pk], "partner.partnership.manage"),
             ("post", "partner-verification-approve", [self.pending.pk], "partner.vendor.approve"),
             ("post", "partner-verification-reject", [self.pending.pk], "partner.vendor.reject"),
             ("post", "partner-m1-account", [self.verified.pk], "partner.vendor.approve"),
@@ -337,24 +336,11 @@ class PartnerAdminUITestCase(AdminApiTestBase):
         self.assertEqual(self.verified.status, Partner.StatusPendaftaran.TERVERIFIKASI)
         self.assertIsNone(self.verified.alasan_penangguhan)
 
-    def test_partner_profile_can_be_edited_by_admin(self):
-        response = self.client.post(
-            reverse("partner_ui:partner-edit", args=[self.verified.pk]),
-            {
-                "nama_usaha": "Toko Aktif Diperbarui",
-                "kategori_usaha": "Jasa",
-                "deskripsi_usaha": "Layanan lokal berkualitas.",
-                "alamat_usaha": "Jl. Baru No. 2",
-                "nomor_telepon_usaha": "081234567890",
-                "email_usaha": self.verified.email_usaha,
-                "penanggung_jawab_nama": "Pemilik Baru",
-                "penanggung_jawab_nik": "3273010101010001",
-                "tempat_lahir": "Bandung",
-                "tanggal_lahir": "",
-            },
-        )
-
-        self.assertRedirects(response, reverse("partner_ui:partner-management-list"))
-        self.verified.refresh_from_db()
-        self.assertEqual(self.verified.nama_usaha, "Toko Aktif Diperbarui")
-        self.assertEqual(self.verified.kategori_usaha, Partner.KategoriUsaha.JASA)
+    def test_admin_tidak_bisa_mengubah_data_partner(self):
+        for name, args in (("partner-management-list", []), ("managed-partner-detail", [self.verified.pk])):
+            response = self.client.get(reverse(f"partner_ui:{name}", args=args))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, "/ubah/")
+            self.assertContains(response, "Tangguhkan")
+        response = self.client.post(f"/kelola-partner/{self.verified.pk}/ubah/", {"nama_usaha": "X"})
+        self.assertEqual(response.status_code, 404)

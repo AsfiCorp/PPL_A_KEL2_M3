@@ -127,7 +127,6 @@
                                 <td><a class="admin-table-link" href="{% url 'partner_ui:managed-partner-detail' partner.pk %}">Detail</a></td>
                                 <td>
                                     <div class="admin-row-actions">
-                                        <a class="admin-table-link" href="{% url 'partner_ui:partner-edit' partner.pk %}">Ubah</a>
                                         {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
                                             <button class="admin-text-button is-danger" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
                                         {% else %}

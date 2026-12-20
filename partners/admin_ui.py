@@ -20,8 +20,7 @@ from .admin_api import (
     _file_url,
 )
 from .admin_auth import SESSION_TOKEN, admin_page, error_page, session_expired
-from .admin_forms import AdminPartnerEditForm
-from .authentication import PERM_PARTNERSHIP_MANAGE, PERM_VENDOR_VIEW
+from .authentication import PERM_VENDOR_VIEW
 from .models import Partner, PartnerStatusLog
 
 
@@ -331,31 +330,3 @@ def suspend_partner(request, pk):
 def reactivate_partner(request, pk):
     page, _ = _run_action(AdminPartnerActivateView, request, pk, "partner_ui:partner-management-list")
     return page
-
-
-@admin_page(PERM_PARTNERSHIP_MANAGE)
-def edit_partner(request, pk):
-    partner = get_object_or_404(
-        Partner,
-        pk=pk,
-        status__in=(*STATUS_FILTERS["verified"], *STATUS_FILTERS["inactive"]),
-    )
-    if request.method == "POST":
-        form = AdminPartnerEditForm(request.POST, request.FILES, instance=partner)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Informasi partner berhasil diperbarui.")
-            return redirect("partner_ui:partner-management-list")
-    else:
-        form = AdminPartnerEditForm(instance=partner)
-    return render(
-        request,
-        "partners/admin_partner_edit.html",
-        _admin_context(
-            request,
-            page_title="Ubah informasi partner",
-            active_menu="manage",
-            partner=partner,
-            form=form,
-        ),
-    )

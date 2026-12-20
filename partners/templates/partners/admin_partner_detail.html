@@ -123,9 +123,8 @@
         </dialog>
     {% elif mode == 'management' %}
         <div class="admin-decision-bar">
-            <p>Kelola informasi atau status partner ini.</p>
+            <p>Kelola status partner ini.</p>
             <div class="admin-decision-actions">
-                <a class="admin-secondary-button" href="{% url 'partner_ui:partner-edit' partner.pk %}">Ubah informasi</a>
                 {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
                     <button class="admin-danger-button" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
                 {% else %}
