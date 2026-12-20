@@ -504,6 +504,18 @@
         showStep(1);
     }
 
+    // Tombol mata: tampilkan atau sembunyikan isi password.
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = document.getElementById(button.getAttribute('aria-controls'));
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(show));
+            button.setAttribute('aria-label', button.getAttribute('aria-label')
+                .replace(/^\S+/, show ? 'Sembunyikan' : 'Tampilkan'));
+        });
+    });
+
     // -------------------------------------------------------------------------
     // Interactive Upload Controls (Drag & Drop, Visual Preview, Accessible Click)
     // -------------------------------------------------------------------------

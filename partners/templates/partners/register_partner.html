@@ -65,12 +65,24 @@
                 </div>
                 <div class="form-field form-field-wide">
                     <label for="id_password">Password <span class="required-mark" aria-label="wajib diisi">*</span></label>
-                    <input class="form-control" id="id_password" name="password" type="password" autocomplete="new-password" placeholder="Masukkan password Anda" required>
+                    <div class="password-field">
+                        <input class="form-control" id="id_password" name="password" type="password" autocomplete="new-password" placeholder="Masukkan password Anda" required>
+                        <button class="password-toggle" type="button" aria-label="Tampilkan password" aria-pressed="false" aria-controls="id_password" data-password-toggle>
+                            <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg>
+                        </button>
+                    </div>
                     <div class="field-errors" data-field-errors="password"></div>
                 </div>
                 <div class="form-field form-field-wide">
                     <label for="id_confirm_password">Konfirmasi Password <span class="required-mark" aria-label="wajib diisi">*</span></label>
-                    <input class="form-control" id="id_confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Masukkan kembali password Anda" required>
+                    <div class="password-field">
+                        <input class="form-control" id="id_confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Masukkan kembali password Anda" required>
+                        <button class="password-toggle" type="button" aria-label="Tampilkan konfirmasi password" aria-pressed="false" aria-controls="id_confirm_password" data-password-toggle>
+                            <svg class="icon-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg>
+                        </button>
+                    </div>
                     <div class="field-errors" data-field-errors="confirm_password"></div>
                 </div>
             </div>

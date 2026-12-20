@@ -45,6 +45,13 @@ class CekStatusTest(TestCase):
         self.assertContains(res, 'Pesanan tidak dikirim.')
 
 
+class TombolMataTest(TestCase):
+    def test_kedua_kolom_password_punya_tombol_mata(self):
+        res = self.client.get(reverse('partner_ui:partner-registration'))
+        for field in ('id_password', 'id_confirm_password'):
+            self.assertContains(res, f'aria-controls="{field}" data-password-toggle')
+
+
 class CekEmailTest(TestCase):
     def cek(self, email, untuk):
         res = self.client.get(reverse('partner_ui:check-email'), {'email': email, 'untuk': untuk})
