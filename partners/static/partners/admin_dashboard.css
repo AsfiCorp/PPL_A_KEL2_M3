@@ -1,7 +1,7 @@
 :root {
     color-scheme: light;
     --bg: #F6F8FB;
-    --surface: #FFFFFF;
+    --surface: #FBFCFE;
     --surface-2: #EDF1F7;
     --line: #D3DAE6;
     --line-strong: #7B89A2;
@@ -49,8 +49,8 @@
 
 :root[data-theme="dark"] {
         color-scheme: dark;
-        --bg: #0E1522;
-        --surface: #16203A;
+        --bg: #0D131E;
+        --surface: #131B29;
         --surface-2: #1D2947;
         --line: #2B3956;
         --line-strong: #6B7A96;
@@ -499,7 +499,16 @@ body.admin-login-shell {
     white-space: nowrap;
 }
 
-.admin-brand-mark,
+.logo-mark {
+    display: block;
+    flex: 0 0 28px;
+}
+
+.admin-login-brand .logo-mark {
+    border-radius: 8px;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 20%);
+}
+
 .admin-avatar {
     display: grid;
     width: 32px;
@@ -1711,7 +1720,6 @@ textarea.admin-form-control {
     padding-top: var(--space-4);
 }
 
-.admin-brand-mark svg,
 .admin-nav-icon svg,
 .admin-sidebar-logout svg,
 .admin-sidebar-toggle svg,
@@ -1725,11 +1733,6 @@ textarea.admin-form-control {
 
 .admin-global-search svg {
     display: block;
-}
-
-.admin-topbar-brand .admin-brand-mark svg {
-    width: 20px;
-    height: 20px;
 }
 
 .admin-sidebar-backdrop {
@@ -1808,22 +1811,6 @@ textarea.admin-form-control {
     font-family: var(--font-head);
     font-weight: 700;
     text-decoration: none;
-}
-
-.admin-login-brand-mark {
-    display: grid;
-    width: 36px;
-    height: 36px;
-    place-items: center;
-    border: 1px solid color-mix(in srgb, var(--on-primary) 30%, transparent);
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--on-primary) 12%, transparent);
-    color: var(--on-primary);
-}
-
-.admin-login-brand-mark svg {
-    width: 20px;
-    height: 20px;
 }
 
 .admin-login-brand-copy {

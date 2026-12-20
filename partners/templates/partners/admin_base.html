@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>{% block title %}{{ page_title }} | Araya Business Hub{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'partners/favicon.svg' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -17,9 +18,7 @@
     <aside class="admin-sidebar" id="admin-sidebar">
         <header class="admin-sidebar-header">
             <a class="admin-sidebar-brand" href="{% url 'partner_ui:admin-dashboard' %}" aria-label="Araya Business Hub, dashboard">
-                <span class="admin-brand-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="m8 7 3 8M16 7l-3 8M8 6h8"/></svg>
-                </span>
+                {% include 'partners/_logo_mark.html' %}
                 <span class="admin-sidebar-brand-name">Araya Business Hub</span>
             </a>
             <button class="admin-sidebar-collapse" type="button" aria-label="Ciutkan sidebar" title="Ciutkan sidebar" aria-controls="admin-sidebar" aria-expanded="true" data-sidebar-collapse>

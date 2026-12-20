@@ -5,16 +5,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
-    <title>{% block title %}Araya Bisnis Hub{% endblock %}</title>
+    <title>{% block title %}Araya Business Hub{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'partners/favicon.svg' %}">
     <link rel="stylesheet" href="{% static 'partners/site.css' %}">
     <script src="{% static 'partners/site.js' %}" defer></script>
 </head>
 <body data-base="{% url 'partner_ui:home' %}">
     <header class="topbar">
         <div class="topbar-inner">
-            <a class="brand" href="{% url 'partner_ui:home' %}" aria-label="Araya Bisnis Hub, beranda">
-                <span class="brand-mark" aria-hidden="true"></span>
-                <span class="brand-text">Araya Bisnis Hub</span>
+            <a class="brand" href="{% url 'partner_ui:home' %}" aria-label="Araya Business Hub, beranda">
+                {% include 'partners/_logo_mark.html' %}
+                <span class="brand-text">Araya Business Hub</span>
             </a>
             {% if request.user.is_authenticated %}
                 <form class="top-search" role="search" action="{% url 'partner_ui:my-store' %}" method="get" hidden>

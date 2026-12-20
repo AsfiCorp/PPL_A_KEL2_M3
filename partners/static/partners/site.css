@@ -1,13 +1,13 @@
 /* ==============================================================================
    Araya Business Hub - Modul 3: Manajemen Partner
    Light Mode Design System (Pixel-perfect matching PPL_Kelompok2_Modul3.zip)
-   Brand Primary: #1E3A70 | Background: #F8FAFC | Surface: #FFFFFF
+   Brand Primary: #1E3A70 | Background: #F6F8FB | Surface: #FBFCFE (sama dengan M1)
    ============================================================================== */
 
 :root {
     color-scheme: light;
-    --bg: #F8FAFC;
-    --surface: #FFFFFF;
+    --bg: #F6F8FB;
+    --surface: #FBFCFE;
     --surface-subtle: #F1F5F9;
     --border: #E2E8F0;
     --border-input: #CBD5E1;
@@ -90,12 +90,9 @@ body {
     color: var(--text-main);
 }
 
-.brand-mark {
-    width: 26px;
-    height: 26px;
-    background-color: var(--primary);
-    border-radius: 6px;
-    display: inline-block;
+.logo-mark {
+    display: block;
+    flex: 0 0 28px;
 }
 
 .brand-text {
@@ -993,7 +990,7 @@ textarea.is-invalid {
     align-items: center;
     justify-content: center;
     margin: 0;
-    background-color: #F3F4F6;
+    background-color: var(--bg);
     padding: 28px 24px 48px;
 }
 

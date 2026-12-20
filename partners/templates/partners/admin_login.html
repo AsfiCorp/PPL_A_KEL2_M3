@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Masuk Administrator | Araya Business Hub</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'partners/favicon.svg' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -17,9 +18,7 @@
     <main class="admin-login-layout">
         <section class="admin-login-brand-panel">
             <a class="admin-login-brand" href="{% url 'partner_ui:admin-login' %}">
-                <span class="admin-login-brand-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="m8 12 2.5 2.5L16 9"/></svg>
-                </span>
+                {% include 'partners/_logo_mark.html' %}
                 <span>Araya Business Hub</span>
             </a>
             <div class="admin-login-brand-copy">
