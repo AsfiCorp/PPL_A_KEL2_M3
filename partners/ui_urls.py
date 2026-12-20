@@ -14,6 +14,7 @@ urlpatterns = [
     path('toko-saya/', views.my_store, name='my-store'),
     path('pendaftaran-partner/', views.register_partner, name='partner-registration'),
     path('pendaftaran-partner/status/', views.registration_status, name='registration-status'),
+    path('pendaftaran-partner/cek-email/', views.check_email, name='check-email'),
     path('admin-dashboard/', admin_ui.admin_dashboard, name='admin-dashboard'),
     path('verifikasi-partner/', admin_ui.partner_verification_list, name='partner-verification-list'),
     path('verifikasi-partner/<int:pk>/', admin_ui.partner_verification_detail, name='partner-verification-detail'),

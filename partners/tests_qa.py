@@ -271,7 +271,8 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         ]
         label_positions = [html.index(label) for label in labels]
         self.assertEqual(label_positions, sorted(label_positions))
-        self.assertContains(res, 'data-step="1" aria-labelledby="step-1-title" hidden')
+        self.assertContains(res, 'data-step="1" aria-labelledby="step-1-title">')
+        self.assertContains(res, 'data-step="2" aria-labelledby="step-2-title" hidden')
         self.assertContains(res, '<legend id="step-1-title">Akun</legend>')
 
     def test_t12_1_pending_status_locks_registration_and_redirects(self):
@@ -362,4 +363,4 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
             self.status_url,
             {'email': 'belum.terdaftar@example.test'},
         )
-        self.assertContains(missing_page, 'Pendaftaran dengan email tersebut tidak ditemukan.')
+        self.assertContains(missing_page, 'Data pendaftaran tidak ditemukan.')

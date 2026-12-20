@@ -21,6 +21,17 @@ def validate_nik(value):
     return cleaned
 
 
+MSG_TELEPON_TIDAK_VALID = "Nomor telepon harus 9–15 digit angka, contoh: 081234567890."
+
+
+def validate_phone(value):
+    """Nomor telepon usaha: 9–15 digit, boleh diawali + dan memakai spasi atau tanda hubung."""
+    cleaned = re.sub(r"[\s-]", "", str(value))
+    if not re.fullmatch(r"\+?[0-9]{9,15}", cleaned):
+        raise serializers.ValidationError(MSG_TELEPON_TIDAK_VALID)
+    return value
+
+
 def validate_image_document(file_obj, field_label="foto", max_size_mb=5):
     """
     Validasi berkas dokumen unggahan (foto KTP, foto memegang KTP, profil usaha):

@@ -15,7 +15,7 @@ from .admin_api import (
     MSG_INVALID_TRANSITION,
 )
 from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
-from .suspension import current_suspension_log
+from .suspension import current_suspension_log, read_appeal_token
 from .suspension_api import (
     MSG_APPEAL_PENDING,
     MSG_ISI_BANDING_WAJIB,
@@ -133,7 +133,10 @@ class ResendEmailTest(SuspensionTestBase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["message"], "Email penangguhan dikirim ulang.")
         self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(token_from(mail.outbox[0]), token_from(mail.outbox[1]))
+        # Token memuat waktu dalam detik, jadi yang dibandingkan isinya, bukan teksnya.
+        first, second = (read_appeal_token(token_from(message)) for message in mail.outbox)
+        self.assertIsNotNone(first)
+        self.assertEqual(first, second)
         partner.refresh_from_db()
         self.assertEqual(partner.status, "ditangguhkan")
 
