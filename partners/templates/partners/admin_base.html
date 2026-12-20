@@ -92,6 +92,12 @@
                 {% endfor %}
             </div>
             {% block content %}{% endblock %}
+            <dialog class="admin-action-dialog is-confirm" id="confirm-modal" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-text">
+                <form method="dialog">
+                    <header><h2 id="confirm-modal-title"></h2><p id="confirm-modal-text"></p></header>
+                    <footer><button class="admin-secondary-button" type="button" data-close-modal>Batal</button><button class="admin-primary-button" type="submit" value="ya" data-confirm-submit></button></footer>
+                </form>
+            </dialog>
         </main>
     </div>
 </body>

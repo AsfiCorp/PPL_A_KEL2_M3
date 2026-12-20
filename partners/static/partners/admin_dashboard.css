@@ -1633,6 +1633,16 @@ body.admin-shell {
     color: var(--text-muted);
 }
 
+/* Tanpa isian, jadi lebih kecil dan cukup satu garis di atas tombol. */
+.admin-action-dialog.is-confirm {
+    width: min(440px, calc(100% - 32px));
+}
+
+.admin-action-dialog.is-confirm > form > header {
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+}
+
 .admin-dialog-content {
     display: grid;
     gap: var(--space-2);

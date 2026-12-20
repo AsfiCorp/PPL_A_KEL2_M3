@@ -100,13 +100,26 @@
         dialog.querySelector('textarea')?.focus();
     });
 
-    document.querySelectorAll('form[data-confirm]').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            if (!window.confirm(form.dataset.confirm)) {
+    const confirmDialog = document.getElementById('confirm-modal');
+    if (confirmDialog) {
+        let pendingForm = null;
+        document.querySelectorAll('form[data-confirm]').forEach((form) => {
+            form.addEventListener('submit', (event) => {
                 event.preventDefault();
-            }
+                pendingForm = form;
+                confirmDialog.querySelector('h2').textContent = form.dataset.confirm;
+                confirmDialog.querySelector('header p').textContent = form.dataset.confirmText;
+                confirmDialog.querySelector('[data-confirm-submit]').textContent = form.dataset.confirmLabel;
+                confirmDialog.returnValue = '';
+                confirmDialog.showModal();
+            });
         });
-    });
+        // Batal dan Escape menutup dialog tanpa nilai, jadi formulir tidak dikirim.
+        confirmDialog.addEventListener('close', () => {
+            if (confirmDialog.returnValue === 'ya') pendingForm?.submit();
+            pendingForm = null;
+        });
+    }
 
     document.querySelectorAll('[data-close-notification]').forEach((button) => {
         button.addEventListener('click', () => button.closest('[data-notification]')?.remove());

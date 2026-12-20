@@ -130,7 +130,7 @@
                                         {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
                                             <button class="admin-text-button is-danger" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
                                         {% else %}
-                                            <form method="post" action="{% url 'partner_ui:partner-reactivate' partner.pk %}" data-confirm="Aktifkan kembali {{ partner.nama_usaha }}?">
+                                            <form method="post" action="{% url 'partner_ui:partner-reactivate' partner.pk %}" data-confirm="Aktifkan kembali partner?" data-confirm-text="{{ partner.nama_usaha }} akan tampil lagi di katalog dan diberi tahu lewat email." data-confirm-label="Aktifkan kembali">
                                                 {% csrf_token %}
                                                 <button class="admin-text-button" type="submit">Aktifkan kembali</button>
                                             </form>

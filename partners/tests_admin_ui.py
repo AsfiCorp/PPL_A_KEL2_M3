@@ -346,3 +346,13 @@ class PartnerAdminUITestCase(AdminApiTestBase):
             self.assertContains(response, "Tangguhkan")
         response = self.client.post(f"/kelola-partner/{self.verified.pk}/ubah/", {"nama_usaha": "X"})
         self.assertEqual(response.status_code, 404)
+
+    def test_konfirmasi_memakai_dialog_sendiri(self):
+        for name, pk, label in (
+            ("partner-verification-detail", self.pending.pk, "Setujui"),
+            ("managed-partner-detail", self.verified.pk, "Aktifkan kembali"),
+        ):
+            Partner.objects.filter(pk=self.verified.pk).update(status="ditangguhkan")
+            page = self.client.get(reverse(f"partner_ui:{name}", args=[pk]))
+            self.assertContains(page, 'id="confirm-modal"', count=1)
+            self.assertContains(page, f'data-confirm-label="{label}"', count=1)
