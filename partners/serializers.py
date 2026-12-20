@@ -12,11 +12,30 @@ from .passwords import encrypt_password, password_rule_error
 from .validators import (
     validate_image_document,
     validate_nik,
+    validate_phone,
     validate_strong_password,
     validate_usia_minimal,
 )
 
 User = get_user_model()
+
+
+def business_email_registered(email):
+    return Partner.objects.filter(email_usaha__iexact=email).exists()
+
+
+def account_email_registered(email):
+    """Email akun tidak boleh sama dengan email usaha atau akun partner lain."""
+    if business_email_registered(email):
+        return True
+    try:
+        from django.db import connection
+        return (
+            'auth_user' in connection.introspection.table_names()
+            and User.objects.filter(email__iexact=email).exists()
+        )
+    except Exception:
+        return False
 
 
 class PartnerRegistrationSerializer(serializers.ModelSerializer):
@@ -151,6 +170,9 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Email sudah terdaftar.')
         return normalized_email
 
+    def validate_nomor_telepon_usaha(self, value):
+        return validate_phone(value)
+
     def validate_penanggung_jawab_nik(self, value):
         if value is None or not str(value).strip():
             return value
@@ -225,7 +247,7 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         confirm_password = attrs.get('confirm_password')
         if password and confirm_password is not None and confirm_password != password:
             raise serializers.ValidationError({
-                'confirm_password': ['Konfirmasi password tidak cocok.'],
+                'confirm_password': ['Konfirmasi password tidak sesuai.'],
             })
 
         # Aturan password M1 (T22): maks 72 byte dan tidak sama dengan email akun.
@@ -238,21 +260,10 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
 
         email = attrs.get('account_email')
         if email:
-            if Partner.objects.filter(email_usaha__iexact=email).exists():
+            if account_email_registered(email):
                 raise serializers.ValidationError({
                     'account_email': ['Email sudah terdaftar.'],
                 })
-            try:
-                from django.db import connection
-                if 'auth_user' in connection.introspection.table_names():
-                    if User.objects.filter(email__iexact=email).exists():
-                        raise serializers.ValidationError({
-                            'account_email': ['Email sudah terdaftar.'],
-                        })
-            except serializers.ValidationError:
-                raise
-            except Exception:
-                pass
 
         if attrs.get('nama_lengkap'):
             attrs.setdefault('penanggung_jawab_nama', attrs['nama_lengkap'])

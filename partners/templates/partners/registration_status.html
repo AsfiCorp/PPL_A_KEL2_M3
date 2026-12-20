@@ -17,7 +17,7 @@
             {% if lookup_error %}
                 <p class="registration-lookup-error" role="alert">{{ lookup_error }}</p>
             {% endif %}
-            <form class="registration-lookup-form" method="get" action="{% url 'partner_ui:registration-status' %}">
+            <form class="registration-lookup-form" method="get" action="{% url 'partner_ui:registration-status' %}" novalidate>
                 <label for="registration-email">Email usaha</label>
                 <input id="registration-email" type="email" name="email" value="{{ lookup_email }}" placeholder="nama@usaha.com" required>
                 <button class="button button-primary" type="submit">Cek Status</button>
@@ -68,12 +68,15 @@
                 </header>
 
                 {% if partner.status == 'ditolak' or partner.status == 'reject' %}
-                    {% if partner.alasan_penolakan %}
-                        <section class="status-rejection-reason" aria-label="Alasan penolakan">
-                            <strong>Alasan penolakan</strong>
-                            <p>{{ partner.alasan_penolakan }}</p>
-                        </section>
-                    {% endif %}
+                    <section class="status-rejection-reason" aria-label="Alasan penolakan">
+                        <strong>Alasan penolakan</strong>
+                        <p>{{ partner.alasan_penolakan|default:'Pendaftaran ditolak oleh administrator.' }}</p>
+                    </section>
+                {% elif partner.alasan_penangguhan and partner.status == 'ditangguhkan' or partner.alasan_penangguhan and partner.status == 'suspend' %}
+                    <section class="status-rejection-reason" aria-label="Alasan penangguhan">
+                        <strong>Alasan penangguhan</strong>
+                        <p>{{ partner.alasan_penangguhan }}</p>
+                    </section>
                 {% endif %}
 
                 <section class="status-information" aria-labelledby="registration-information-title">

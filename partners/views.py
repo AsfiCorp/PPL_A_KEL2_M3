@@ -1,18 +1,30 @@
 from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponse, Http404
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from .forms import PartnerRegistrationForm
 from .models import Partner
-from .public_api import catalog_list
-from .serializers import PartnerRegistrationSerializer
+from .public_api import (
+    MSG_EMAIL_INVALID,
+    MSG_EMAIL_REQUIRED,
+    MSG_REGISTRATION_NOT_FOUND,
+    catalog_list,
+)
+from .serializers import (
+    PartnerRegistrationSerializer,
+    account_email_registered,
+    business_email_registered,
+)
 
 
 def home(request):
@@ -104,43 +116,52 @@ def register_partner(request):
 
 
 @never_cache
+@require_GET
+def check_email(request):
+    """Cek email saat klik Lanjutkan di form pendaftaran (T39).
+
+    `untuk=akun` untuk email akun, `untuk=usaha` untuk email usaha. Aturannya
+    sama dengan yang dipakai saat pendaftaran dikirim.
+    """
+    email = request.GET.get('email', '').strip()
+    registered = account_email_registered if request.GET.get('untuk') == 'akun' else business_email_registered
+    return JsonResponse({'terdaftar': bool(email) and registered(email)})
+
+
+def _status_lookup_page(request, email='', error=None):
+    return render(request, 'partners/registration_status.html', {
+        'active_page': 'my_store',
+        'lookup_mode': True,
+        'lookup_email': email,
+        'lookup_error': error,
+    })
+
+
+@never_cache
 def registration_status(request):
-    partner = None
-    lookup_mode = request.GET.get('lookup') == '1'
-    lookup_email = request.GET.get('email', '').strip()
-    lookup_error = None
+    """Status pendaftaran, dicari lewat email usaha atau pendaftaran di browser ini.
 
-    if lookup_email:
-        partner = Partner.objects.filter(email_usaha__iexact=lookup_email).first()
-        lookup_mode = partner is None
-        if lookup_mode:
-            lookup_error = 'Pendaftaran dengan email tersebut tidak ditemukan.'
-
-    partner_id_param = request.GET.get('partner_id')
-    if not lookup_email and partner_id_param:
-        # Kode PRT dihapus (T18): parameter berisi nomor partner (id).
-        if str(partner_id_param).isdigit():
-            partner = Partner.objects.filter(pk=int(partner_id_param)).first()
-
-    if not lookup_email and not partner and not lookup_mode:
+    Nomor partner tidak diterima dari URL, supaya data pendaftar lain tidak
+    bisa dibuka dengan menebak angka.
+    """
+    if 'email' in request.GET:
+        email = request.GET['email'].strip()
+        if not email:
+            return _status_lookup_page(request, error=MSG_EMAIL_REQUIRED)
+        try:
+            validate_email(email)
+        except ValidationError:
+            return _status_lookup_page(request, email, MSG_EMAIL_INVALID)
+        partner = Partner.objects.filter(email_usaha__iexact=email).order_by('-created_at').first()
+        if partner is None:
+            return _status_lookup_page(request, email, MSG_REGISTRATION_NOT_FOUND)
+    else:
         application_id = request.session.get('partner_application_id')
-        if application_id is not None:
+        partner = None
+        if request.GET.get('lookup') != '1' and application_id is not None:
             partner = Partner.objects.filter(pk=application_id).first()
-
-    if lookup_mode:
-        return render(
-            request,
-            'partners/registration_status.html',
-            {
-                'active_page': 'my_store',
-                'lookup_mode': True,
-                'lookup_email': lookup_email,
-                'lookup_error': lookup_error,
-            },
-        )
-
-    if not partner:
-        return redirect('partner_ui:partner-registration')
+        if partner is None:
+            return _status_lookup_page(request)
 
     return render(
         request,
