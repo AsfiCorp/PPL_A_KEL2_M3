@@ -91,7 +91,7 @@ def _m1_json(method, path, token=None, payload=None, service_key=None):
     if service_key:
         # Kunci antar-server. Jangan dicatat di log dan jangan dikirim ke browser.
         headers["X-Service-Key"] = service_key
-    elif token:
+    else:
         headers["Authorization"] = f"Bearer {token}"
     if data is not None:
         headers["Content-Type"] = "application/json"
@@ -111,21 +111,6 @@ def _m1_json(method, path, token=None, payload=None, service_key=None):
         raise M1Unavailable(f"M1 {path} tidak bisa dihubungi") from exc
     except ValueError as exc:
         raise M1Unavailable(f"Respons M1 {path} bukan JSON") from exc
-
-
-def login(email, password):
-    """`POST /auth/login`. Kembalikan access_token, atau None kalau email/password salah."""
-    try:
-        body = _m1_json("POST", "/auth/login", payload={"email": email, "password": password})
-    except M1RequestError as exc:
-        if exc.status in (400, 401, 422):
-            return None
-        raise M1Unavailable(f"M1 /auth/login membalas HTTP {exc.status}") from exc
-    data = body.get("data") if isinstance(body, dict) else None
-    token = data.get("access_token") if isinstance(data, dict) else None
-    if not token:
-        raise M1Unavailable("Respons M1 /auth/login tidak berisi token")
-    return token
 
 
 def logout(token):

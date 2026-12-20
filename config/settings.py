@@ -211,6 +211,8 @@ MESSAGE_STORAGE = 'django.contrib.messages.storage.cookie.CookieStorage'
 
 # Integrasi Modul 1 (T21): token dicek lewat GET {M1_BASE_URL}/api/m1/v1/me
 M1_BASE_URL = os.environ.get('M1_BASE_URL', 'https://ppl-m1-be.vercel.app')
+# Portal M1 (frontend): tujuan login dan tombol "Kembali ke Dashboard" halaman admin (T25)
+M1_PORTAL_URL = os.environ.get('M1_PORTAL_URL', 'https://ppl-m1-fe.vercel.app').rstrip('/')
 # Akun partner di M1 dibuat saat approve (T22) lewat POST {M1_BASE_URL}/api/m1/v1/users
 M3_PARTNER_ROLE = os.environ.get('M3_PARTNER_ROLE', 'partner')
 M3_PARTNER_DIVISION = os.environ.get('M3_PARTNER_DIVISION', '')  # dikirim hanya kalau diisi

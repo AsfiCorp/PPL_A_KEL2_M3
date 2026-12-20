@@ -1,15 +1,30 @@
-// Masuk otomatis memakai sesi portal M1. Hanya berjalan di domain portal (/m3/...),
-// karena `auth_session` tidak terbaca dari domain lain.
+// Login admin memakai sesi portal M1 (`auth_session`). Sesi itu hanya terbaca di domain
+// portal (/m3/...). Di domain lain, admin selalu diarahkan ke halaman login M1.
 (() => {
-    const form = document.querySelector('[data-m1-login]');
-    if (!form || form.dataset.m1Login !== 'true') return;
-    try {
-        const raw = window.localStorage.getItem('auth_session') || window.sessionStorage.getItem('auth_session');
-        const token = raw && JSON.parse(raw)?.state?.token;
-        if (!token) return;
-        form.elements.token.value = token;
-        form.submit();
-    } catch {
-        // Sesi M1 tidak terbaca: admin tetap bisa masuk lewat form biasa.
+    const form = document.querySelector('[data-m1-session]');
+    if (!form || form.dataset.m1Session === 'error') return;
+    const stores = ['localStorage', 'sessionStorage'];
+    const toLogin = () => window.location.replace(form.dataset.m1LoginUrl);
+
+    if (form.dataset.m1Session === 'keluar') {
+        stores.forEach((name) => {
+            try { window[name].removeItem('auth_session'); } catch { /* penyimpanan diblokir browser */ }
+        });
+        toLogin();
+        return;
     }
+
+    let token;
+    for (const name of stores) {
+        try {
+            token = JSON.parse(window[name].getItem('auth_session'))?.state?.token;
+        } catch { /* sesi rusak dianggap belum login */ }
+        if (token) break;
+    }
+    if (!token) {
+        toLogin();
+        return;
+    }
+    form.elements.token.value = token;
+    form.submit();
 })();
