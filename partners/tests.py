@@ -326,7 +326,7 @@ class PartnerRegistrationUITestCase(TestCase):
         self.assertEqual(self.client.get(reverse('partner_ui:home')).status_code, 200)
         store_response = self.client.get(reverse('partner_ui:my-store'))
         self.assertEqual(store_response.status_code, 200)
-        self.assertContains(store_response, 'Pendaftaran partner')
+        self.assertContains(store_response, '<title>Pendaftaran Partner | Araya Business Hub</title>')
         response = self.client.get(self.form_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Informasi Usaha')
