@@ -14,6 +14,7 @@ from rest_framework import serializers
 from .models import Partner
 from .tests_admin import make_partner
 from .validators import MSG_TELEPON_TIDAK_VALID, validate_phone
+from .validators import MSG_EMAIL_TANPA_AT
 
 
 class CekStatusTest(TestCase):
@@ -34,6 +35,8 @@ class CekStatusTest(TestCase):
 
     def test_format_email_salah(self):
         res = self.client.get(self.url, {'email': 'bukan-email'})
+        self.assertContains(res, MSG_EMAIL_TANPA_AT)
+        res = self.client.get(self.url, {'email': 'nama@'})
         self.assertContains(res, 'Format email tidak valid.')
 
     def test_nomor_partner_di_url_tidak_membuka_data_pendaftar_lain(self):
@@ -71,6 +74,11 @@ class CekLangkahTest(TestCase):
         self.assertEqual(self.cek(account_email='Dipakai@contoh.com'), {'account_email': pesan})
         self.assertEqual(self.cek(account_email='akun@example.test'), {'account_email': pesan})
         self.assertEqual(self.cek(email_usaha='Dipakai@contoh.com'), {'email_usaha': pesan})
+
+    def test_email_tanpa_tanda_at(self):
+        for field in ('account_email', 'email_usaha'):
+            self.assertEqual(self.cek(**{field: 'bukan-email'}), {field: MSG_EMAIL_TANPA_AT})
+            self.assertEqual(self.cek(**{field: 'nama@'}), {field: 'Format email tidak valid.'})
 
     def test_nik_sudah_terdaftar(self):
         make_partner('nik', nik='3217081234567891')

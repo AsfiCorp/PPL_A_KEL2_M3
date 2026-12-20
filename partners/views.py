@@ -16,12 +16,12 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from .forms import PartnerRegistrationForm
 from .models import Partner
 from .public_api import (
-    MSG_EMAIL_INVALID,
     MSG_EMAIL_REQUIRED,
     MSG_REGISTRATION_NOT_FOUND,
     catalog_list,
 )
 from .serializers import PartnerRegistrationSerializer
+from .validators import email_format_message
 
 
 def home(request):
@@ -160,7 +160,7 @@ def registration_status(request):
         try:
             validate_email(email)
         except ValidationError:
-            return _status_lookup_page(request, email, MSG_EMAIL_INVALID)
+            return _status_lookup_page(request, email, email_format_message(email))
         partner = Partner.objects.filter(email_usaha__iexact=email).order_by('-created_at').first()
         if partner is None:
             return _status_lookup_page(request, email, MSG_REGISTRATION_NOT_FOUND)

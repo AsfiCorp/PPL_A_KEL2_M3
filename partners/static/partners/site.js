@@ -189,6 +189,10 @@
             });
         };
 
+        const emailFormatMessage = (email) => (email.includes('@')
+            ? 'Format email tidak valid.'
+            : 'Format email tidak valid, harus ada tanda @. Contoh: nama@email.com');
+
         const passwordError = (password, email) => {
             if (!password) return 'Password wajib diisi.';
             if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
@@ -334,7 +338,7 @@
                 }
                 const businessEmail = registrationForm.elements.namedItem('email_usaha');
                 if (businessEmail.value.trim() && !businessEmail.validity.valid) {
-                    isValid = failField('email_usaha', 'Format email tidak valid.');
+                    isValid = failField('email_usaha', emailFormatMessage(businessEmail.value));
                 }
                 const profileError = fileError('profil_usaha', 'profil usaha');
                 if (profileError) isValid = failField('profil_usaha', profileError);
@@ -387,8 +391,7 @@
                     setFieldError(emailField, registrationForm.querySelector('[data-field-errors="account_email"]'), 'Email akun wajib diisi');
                     isValid = false;
                 } else if (!emailField.validity.valid) {
-                    setFieldError(emailField, registrationForm.querySelector('[data-field-errors="account_email"]'), 'Format email tidak valid. Masukkan email dengan format yang benar.');
-                    isValid = false;
+                    isValid = failField('account_email', emailFormatMessage(emailField.value));
                 }
                 const passwordMessage = passwordError(passField.value, emailField.value);
                 if (passwordMessage) isValid = failField('password', passwordMessage);

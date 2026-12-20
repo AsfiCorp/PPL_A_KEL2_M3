@@ -11,6 +11,8 @@ from rest_framework import serializers
 from .models import Partner
 from .passwords import encrypt_password, password_rule_error
 from .validators import (
+    MSG_EMAIL_TIDAK_VALID,
+    email_format_message,
     validate_image_document,
     validate_nik,
     validate_phone,
@@ -19,6 +21,18 @@ from .validators import (
 )
 
 User = get_user_model()
+
+
+class EmailField(serializers.EmailField):
+    """EmailField dengan pesan khusus kalau tanda @ tidak ada."""
+
+    default_error_messages = {'invalid': MSG_EMAIL_TIDAK_VALID}
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        if '@' not in value:
+            raise serializers.ValidationError(email_format_message(value), code='invalid')
+        return value
 
 
 def _copy_upload(file):
@@ -72,12 +86,11 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         allow_null=True,
         trim_whitespace=False,
     )
-    email_usaha = serializers.EmailField(
+    email_usaha = EmailField(
         validators=[],
         error_messages={
             'blank': 'Email usaha wajib diisi.',
             'required': 'Email usaha wajib diisi.',
-            'invalid': 'Format email tidak valid.',
         },
     )
     confirm_password = serializers.CharField(
@@ -86,7 +99,7 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         allow_blank=True,
         trim_whitespace=False,
     )
-    account_email = serializers.EmailField(required=False, allow_blank=True, write_only=True)
+    account_email = EmailField(required=False, allow_blank=True, write_only=True)
     complete_registration = serializers.BooleanField(required=False, default=False, write_only=True)
     nama_lengkap = serializers.CharField(required=False, allow_blank=True, max_length=255)
     nik = serializers.CharField(required=False, allow_blank=True, max_length=16)
@@ -186,7 +199,7 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         try:
             validate_email(value)
         except DjangoValidationError as exc:
-            raise serializers.ValidationError('Format email tidak valid.') from exc
+            raise serializers.ValidationError(email_format_message(value)) from exc
 
         normalized_email = value.lower()
         duplicate_qs = Partner.objects.filter(email_usaha__iexact=normalized_email)

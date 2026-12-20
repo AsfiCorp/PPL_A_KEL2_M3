@@ -3,6 +3,15 @@ from pathlib import Path
 from rest_framework import serializers
 
 
+MSG_EMAIL_TIDAK_VALID = "Format email tidak valid."
+MSG_EMAIL_TANPA_AT = "Format email tidak valid, harus ada tanda @. Contoh: nama@email.com"
+
+
+def email_format_message(value):
+    """Pesan untuk email yang formatnya salah."""
+    return MSG_EMAIL_TIDAK_VALID if "@" in str(value) else MSG_EMAIL_TANPA_AT
+
+
 def validate_nik(value):
     """
     Validasi NIK penanggung jawab:
