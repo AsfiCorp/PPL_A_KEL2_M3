@@ -61,9 +61,9 @@
             <nav class="admin-filter-pills" aria-label="Filter status pendaftaran">
                 <a class="{% if status_filter == 'all' %}is-selected{% endif %}" href="?status=all{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Semua</a>
                 <a class="{% if status_filter == 'pending' %}is-selected{% endif %}" href="?status=pending{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Menunggu</a>
-                <a class="{% if status_filter == 'verified' %}is-selected{% endif %}" href="?status=verified{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Disetujui</a>
+                <a class="{% if status_filter == 'verified' %}is-selected{% endif %}" href="?status=verified{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Terverifikasi</a>
                 <a class="{% if status_filter == 'rejected' %}is-selected{% endif %}" href="?status=rejected{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Ditolak</a>
-                <a class="{% if status_filter == 'inactive' %}is-selected{% endif %}" href="?status=inactive{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Nonaktif</a>
+                <a class="{% if status_filter == 'inactive' %}is-selected{% endif %}" href="?status=inactive{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Ditangguhkan</a>
             </nav>
         </div>
     {% else %}
@@ -116,14 +116,14 @@
                                 <td>{{ partner.get_kategori_usaha_display }}</td>
                                 <td>{{ partner.admin_contact_name }}</td>
                                 <td>{{ partner.created_at|date:"d M Y" }}</td>
-                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span></td>
+                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>{% if partner.admin_waiting_m1 %}<small class="admin-waiting-m1">Menunggu akun M1</small>{% endif %}</td>
                                 <td><a class="admin-table-link" href="{% url 'partner_ui:partner-verification-detail' partner.pk %}">{% if partner.status == 'pending' %}Pratinjau &amp; verifikasi{% else %}Detail{% endif %}</a></td>
                             {% else %}
                                 <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
                                 <td>#{{ partner.pk }}</td>
                                 <td><strong>{{ partner.nama_usaha }}</strong></td>
                                 <td>{{ partner.get_kategori_usaha_display }}</td>
-                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span></td>
+                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>{% if partner.admin_waiting_m1 %}<small class="admin-waiting-m1">Menunggu akun M1</small>{% endif %}</td>
                                 <td><a class="admin-table-link" href="{% url 'partner_ui:managed-partner-detail' partner.pk %}">Detail</a></td>
                                 <td>
                                     <div class="admin-row-actions">

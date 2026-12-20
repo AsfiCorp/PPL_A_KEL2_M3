@@ -1246,6 +1246,13 @@ body.admin-login-shell {
     font-size: 0.75rem;
 }
 
+.admin-waiting-m1 {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
 .admin-data-table.is-management th:nth-child(1),
 .admin-data-table.is-management th:nth-child(2),
 .admin-data-table.is-management td:nth-child(1),

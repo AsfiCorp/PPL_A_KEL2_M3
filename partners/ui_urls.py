@@ -20,6 +20,7 @@ urlpatterns = [
     path('verifikasi-partner/<int:pk>/', admin_ui.partner_verification_detail, name='partner-verification-detail'),
     path('verifikasi-partner/<int:pk>/setujui/', admin_ui.approve_partner, name='partner-verification-approve'),
     path('verifikasi-partner/<int:pk>/tolak/', admin_ui.reject_partner, name='partner-verification-reject'),
+    path('verifikasi-partner/<int:pk>/akun-m1/', admin_ui.retry_m1_account, name='partner-m1-account'),
     path('kelola-partner/', admin_ui.partner_management_list, name='partner-management-list'),
     path('kelola-partner/<int:pk>/', admin_ui.managed_partner_detail, name='managed-partner-detail'),
     path('kelola-partner/<int:pk>/ubah/', admin_ui.edit_partner, name='partner-edit'),

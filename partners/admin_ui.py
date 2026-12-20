@@ -9,11 +9,13 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .admin_api import (
     AdminPartnerActivateView,
     AdminPartnerApproveView,
+    AdminPartnerM1AccountView,
     AdminPartnerRejectView,
     AdminPartnerSuspendView,
     _file_url,
@@ -53,7 +55,15 @@ def _status_meta(partner):
     partner.admin_contact_name = (
         partner.penanggung_jawab_nama or partner.nama_lengkap or "—"
     )
+    # Sudah disetujui, tetapi akun loginnya belum ada di M1 (T26).
+    partner.admin_waiting_m1 = css_class in ("verified", "inactive") and not partner.m1_user_id
     return partner
+
+
+def _masked_nik(partner):
+    """Hanya 4 angka terakhir, sesuai Figma T19. Nomor lengkap terlihat di foto KTP."""
+    nik = partner.penanggung_jawab_nik or partner.nik or ""
+    return f"•••• •••• •••• {nik[-4:]}" if nik else "—"
 
 
 def _partner_detail_context(partner, **extra):
@@ -64,6 +74,7 @@ def _partner_detail_context(partner, **extra):
     return {
         "partner": _status_meta(partner),
         "account_email": account_email,
+        "masked_nik": _masked_nik(partner),
         "profile_url": _file_url(partner.profil_usaha),
         "ktp_url": _file_url(partner.foto_ktp) or _file_url(partner.ktp),
         "selfie_url": _file_url(partner.foto_memegang_ktp) or _file_url(partner.foto_pemegang_ktp),
@@ -268,6 +279,15 @@ def managed_partner_detail(request, pk):
 @require_POST
 def approve_partner(request, pk):
     page, _ = _run_action(AdminPartnerApproveView, request, pk, "partner_ui:partner-verification-list")
+    return page
+
+
+@admin_page()
+@require_POST
+def retry_m1_account(request, pk):
+    """Tombol Coba Lagi untuk partner yang akun loginnya gagal dibuat di M1."""
+    detail_url = reverse("partner_ui:partner-verification-detail", args=[pk])
+    page, _ = _run_action(AdminPartnerM1AccountView, request, pk, detail_url)
     return page
 
 

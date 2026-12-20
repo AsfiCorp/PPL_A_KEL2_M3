@@ -147,6 +147,7 @@ class PartnerAdminUITestCase(AdminApiTestBase):
             ("get", "partner-edit", [self.verified.pk], "partner.partnership.manage"),
             ("post", "partner-verification-approve", [self.pending.pk], "partner.vendor.approve"),
             ("post", "partner-verification-reject", [self.pending.pk], "partner.vendor.reject"),
+            ("post", "partner-m1-account", [self.verified.pk], "partner.vendor.approve"),
             ("post", "partner-suspend", [self.verified.pk], "partner.vendor.suspend"),
             ("post", "partner-reactivate", [self.verified.pk], "partner.vendor.activate"),
         ]
@@ -220,6 +221,36 @@ class PartnerAdminUITestCase(AdminApiTestBase):
         self.assertIn("warning", [m.level_tag for m in response.context["messages"]])
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, "terverifikasi")
+
+    def test_retry_m1_account_from_detail(self):
+        detail_url = reverse("partner_ui:partner-verification-detail", args=[self.verified.pk])
+        retry_url = reverse("partner_ui:partner-m1-account", args=[self.verified.pk])
+        self.assertContains(self.client.get(detail_url), "Coba Lagi")
+        self.assertContains(
+            self.client.get(reverse("partner_ui:partner-verification-list")), "Menunggu akun M1"
+        )
+        self.assertNotContains(
+            self.client.get(reverse("partner_ui:partner-verification-detail", args=[self.pending.pk])),
+            "Coba Lagi",
+        )
+
+        self.create_user.side_effect = M1Unavailable()
+        failed = self.client.post(retry_url, follow=True)
+        self.assertIn("error", [m.level_tag for m in failed.context["messages"]])
+        self.assertContains(failed, "Coba Lagi")
+
+        self.create_user.side_effect = None
+        self.assertRedirects(self.client.post(retry_url), detail_url)
+        self.verified.refresh_from_db()
+        self.assertTrue(self.verified.m1_user_id)
+        self.assertNotContains(self.client.get(detail_url), "Coba Lagi")
+
+    def test_detail_masks_nik(self):
+        detail = self.client.get(
+            reverse("partner_ui:partner-verification-detail", args=[self.pending.pk])
+        )
+        self.assertContains(detail, "•••• •••• •••• 0001")
+        self.assertNotContains(detail, self.pending.nik)
 
     def test_action_on_wrong_status_shows_error(self):
         response = self.client.post(

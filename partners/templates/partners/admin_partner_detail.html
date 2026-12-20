@@ -23,6 +23,14 @@
         <span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>
     </header>
 
+    {% if partner.admin_waiting_m1 %}
+        <section class="admin-decision-bar" aria-label="Akun login partner">
+            <p><strong>Menunggu akun M1.</strong> Partner sudah terverifikasi, tetapi akun loginnya belum dibuat.</p>
+            <form method="post" action="{% url 'partner_ui:partner-m1-account' partner.pk %}">
+                {% csrf_token %}<button class="admin-primary-button" type="submit">Coba Lagi</button>
+            </form>
+        </section>
+    {% endif %}
     {% if rejection_error %}<p class="admin-inline-alert" role="alert">{{ rejection_error }}</p>{% endif %}
     <section class="admin-detail-card">
         <header class="admin-card-header"><h2>Informasi usaha</h2></header>
@@ -44,7 +52,7 @@
         <header class="admin-card-header"><h2>Identitas penanggung jawab</h2></header>
         <dl class="admin-detail-grid">
             <div><dt>Nama lengkap</dt><dd>{{ partner.penanggung_jawab_nama|default:partner.nama_lengkap|default:"—" }}</dd></div>
-            <div><dt>NIK</dt><dd>{{ partner.penanggung_jawab_nik|default:partner.nik|default:"—" }}</dd></div>
+            <div><dt>NIK</dt><dd>{{ masked_nik }}</dd></div>
             <div><dt>Tempat lahir</dt><dd>{{ partner.tempat_lahir|default:"—" }}</dd></div>
             <div><dt>Tanggal lahir</dt><dd>{{ partner.tanggal_lahir|date:"d M Y"|default:"—" }}</dd></div>
         </dl>
