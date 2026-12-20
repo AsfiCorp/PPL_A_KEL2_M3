@@ -410,6 +410,11 @@ textarea.is-invalid {
     border-color: var(--danger-dot) !important;
 }
 
+/* Isian salah yang sedang disorot setelah klik Lanjutkan */
+.is-invalid:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-dot) 25%, transparent);
+}
+
 .field-errors {
     color: var(--danger-dot);
     font-size: 12px;

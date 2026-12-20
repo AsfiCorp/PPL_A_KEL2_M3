@@ -174,6 +174,22 @@
             return false;
         };
 
+        // Sorot isian pertama yang salah di langkah ini dan gulir layar ke sana.
+        const focusFirstError = () => {
+            const errorBox = Array.from(registrationForm.querySelectorAll(
+                '.registration-step:not([hidden]) [data-field-errors]'
+            )).find((box) => box.textContent.trim());
+            if (!errorBox) return;
+            const field = registrationForm.elements.namedItem(errorBox.dataset.fieldErrors);
+            const target = field?.type === 'file' ? field.closest('.upload-control') : field;
+            target?.focus({ preventScroll: true });
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            (errorBox.closest('.form-field') || errorBox).scrollIntoView({
+                behavior: reduceMotion ? 'auto' : 'smooth',
+                block: 'center',
+            });
+        };
+
         const passwordIsValid = (password, email) => password.length >= 8
             && new TextEncoder().encode(password).length <= 72
             && /[A-Za-z]/.test(password)
@@ -354,12 +370,10 @@
                 const ktpInput = registrationForm.elements.namedItem('ktp');
                 const fotoPemegangInput = registrationForm.elements.namedItem('foto_pemegang_ktp');
                 if (ktpInput && (!ktpInput.files || ktpInput.files.length === 0)) {
-                    setFieldError(null, registrationForm.querySelector('[data-field-errors="ktp"]'), 'Unggah foto KTP wajib disertakan.');
-                    isValid = false;
+                    isValid = failField('ktp', 'Unggah foto KTP wajib disertakan.');
                 }
                 if (fotoPemegangInput && (!fotoPemegangInput.files || fotoPemegangInput.files.length === 0)) {
-                    setFieldError(null, registrationForm.querySelector('[data-field-errors="foto_pemegang_ktp"]'), 'Unggah swafoto memegang KTP wajib disertakan.');
-                    isValid = false;
+                    isValid = failField('foto_pemegang_ktp', 'Unggah swafoto memegang KTP wajib disertakan.');
                 }
             } else if (stepNumber === 1) {
                 const emailField = registrationForm.elements.namedItem('account_email');
@@ -434,7 +448,11 @@
 
         nextButtons.forEach((btn) => {
             btn.addEventListener('click', async () => {
-                if (btn.disabled || !validateStep(currentStep)) return;
+                if (btn.disabled) return;
+                if (!validateStep(currentStep)) {
+                    focusFirstError();
+                    return;
+                }
                 const checkedStep = currentStep;
                 btn.disabled = true;
                 btn.textContent = 'Memeriksa...';
@@ -442,7 +460,11 @@
                 btn.disabled = false;
                 btn.textContent = 'Lanjutkan';
                 // Pendaftar bisa saja menekan Kembali selama pengecekan.
-                if (!isValid || currentStep !== checkedStep) return;
+                if (!isValid) {
+                    focusFirstError();
+                    return;
+                }
+                if (currentStep !== checkedStep) return;
                 const nextStep = currentStep + 1;
                 if (nextStep === steps.length) {
                     populateConfirmation();
@@ -535,6 +557,7 @@
 
                     if (firstErrorStep) {
                         showStep(firstErrorStep);
+                        focusFirstError();
                     }
                 }
             } catch (err) {
