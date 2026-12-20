@@ -197,19 +197,94 @@
             return now.getFullYear() - year - (hadBirthday ? 0 : 1) < 17 ? 'Usia minimal 17 tahun sesuai syarat KTP.' : null;
         };
 
-        // Cek ke server apakah email sudah dipakai. Kalau server tidak terjangkau,
-        // pendaftar tetap boleh lanjut karena backend memeriksa lagi saat dikirim.
-        const emailIsFree = async (stepNumber) => {
-            const [name, purpose] = stepNumber === 1 ? ['account_email', 'akun'] : ['email_usaha', 'usaha'];
-            const email = registrationForm.elements.namedItem(name).value.trim();
-            try {
-                const query = new URLSearchParams({ untuk: purpose, email });
-                const response = await fetch(`${registrationForm.dataset.checkEmailUrl}?${query}`);
-                if (response.ok && (await response.json()).terdaftar) return failField(name, 'Email sudah terdaftar.');
-            } catch (err) {
-                console.debug('Cek email gagal:', err);
+        // Berkas dibuka di browser, supaya gambar rusak atau berkas lain yang diganti
+        // namanya jadi .jpg ketahuan di langkah ini.
+        const filesAreImages = async (stepNumber) => {
+            const labels = {
+                2: { profil_usaha: 'profil usaha' },
+                3: { ktp: 'foto KTP', foto_pemegang_ktp: 'foto selfie KTP' },
+            }[stepNumber] || {};
+            let isValid = true;
+            for (const [name, label] of Object.entries(labels)) {
+                const file = registrationForm.elements.namedItem(name).files[0];
+                if (!file) continue;
+                try {
+                    (await createImageBitmap(file)).close();
+                } catch {
+                    isValid = failField(name, `Format berkas ${label} harus berupa gambar JPG atau PNG.`);
+                }
             }
-            return true;
+            return isValid;
+        };
+
+        // Tampilkan pesan di bawah kolomnya. Kembalikan langkah paling awal yang bermasalah.
+        const showFieldErrors = (errors) => {
+            let firstStep = null;
+            Object.entries(errors).forEach(([name, message]) => {
+                failField(name, message);
+                const step = Number(registrationForm.querySelector(`[data-field-errors="${name}"]`)
+                    ?.closest('.registration-step')?.dataset.step);
+                if (step && (!firstStep || step < firstStep)) firstStep = step;
+            });
+            return firstStep;
+        };
+
+        // Cek isian sampai langkah ini ke server dengan aturan yang sama seperti saat dikirim.
+        // Kalau server tidak terjangkau, pendaftar boleh lanjut karena semua dicek lagi saat dikirim.
+        const serverAccepts = async (stepNumber) => {
+            const data = new FormData();
+            steps.filter((section) => Number(section.dataset.step) <= stepNumber).forEach((section) => {
+                section.querySelectorAll('input[name]:not([type="file"]), select[name], textarea[name]')
+                    .forEach((field) => data.append(field.name, field.value));
+            });
+            let errors;
+            try {
+                const response = await fetch(registrationForm.dataset.checkStepUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCsrfToken() },
+                    body: data,
+                });
+                if (!response.ok) return true;
+                errors = (await response.json()).errors;
+            } catch (err) {
+                console.debug('Cek langkah gagal:', err);
+                return true;
+            }
+            if (!Object.keys(errors).length) return true;
+            const firstStep = showFieldErrors(errors);
+            if (firstStep && firstStep !== stepNumber) showStep(firstStep);
+            return false;
+        };
+
+        // Vercel menolak kiriman di atas 4,5 MB. Kalau total foto terlalu besar,
+        // fotonya dikecilkan dulu supaya pendaftaran tidak gagal di langkah terakhir.
+        const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+        const shrinkImage = async (file, maxSide, quality) => {
+            const bitmap = await createImageBitmap(file);
+            const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#fff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
+            return blob && blob.size < file.size
+                ? new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' })
+                : file;
+        };
+
+        const fitUploads = async (formData) => {
+            const names = ['profil_usaha', 'ktp', 'foto_pemegang_ktp'].filter((name) => formData.get(name)?.size);
+            const total = () => names.reduce((sum, name) => sum + formData.get(name).size, 0);
+            for (const [maxSide, quality] of [[2000, 0.85], [1600, 0.7]]) {
+                if (total() <= MAX_UPLOAD_BYTES) return;
+                for (const name of names) {
+                    formData.set(name, await shrinkImage(formData.get(name), maxSide, quality));
+                }
+            }
         };
 
         const validateStep = (stepNumber) => {
@@ -360,14 +435,14 @@
         nextButtons.forEach((btn) => {
             btn.addEventListener('click', async () => {
                 if (btn.disabled || !validateStep(currentStep)) return;
-                if (currentStep <= 2) {
-                    btn.disabled = true;
-                    btn.textContent = 'Memeriksa...';
-                    const isFree = await emailIsFree(currentStep);
-                    btn.disabled = false;
-                    btn.textContent = 'Lanjutkan';
-                    if (!isFree) return;
-                }
+                const checkedStep = currentStep;
+                btn.disabled = true;
+                btn.textContent = 'Memeriksa...';
+                const isValid = await filesAreImages(checkedStep) && await serverAccepts(checkedStep);
+                btn.disabled = false;
+                btn.textContent = 'Lanjutkan';
+                // Pendaftar bisa saja menekan Kembali selama pengecekan.
+                if (!isValid || currentStep !== checkedStep) return;
                 const nextStep = currentStep + 1;
                 if (nextStep === steps.length) {
                     populateConfirmation();
@@ -401,28 +476,7 @@
 
             // Handle file inputs secara eksplisit
             const profilInput = registrationForm.elements.namedItem('profil_usaha');
-            const ktpInput = registrationForm.elements.namedItem('ktp');
-            const selfieInput = registrationForm.elements.namedItem('foto_pemegang_ktp');
-
-            const profilFile = profilInput?.files?.[0];
-            const ktpFile = ktpInput?.files?.[0];
-            const selfieFile = selfieInput?.files?.[0];
-
-            if (profilFile && profilFile.size > 0) {
-                formData.set('profil_usaha', profilFile);
-            } else {
-                formData.delete('profil_usaha');
-            }
-
-            if (ktpFile && ktpFile.size > 0) {
-                formData.set('ktp', ktpFile);
-                formData.set('foto_ktp', ktpFile);
-            }
-
-            if (selfieFile && selfieFile.size > 0) {
-                formData.set('foto_pemegang_ktp', selfieFile);
-                formData.set('foto_memegang_ktp', selfieFile);
-            }
+            if (!profilInput?.files?.[0]?.size) formData.delete('profil_usaha');
 
             // UI loading state
             if (submitButton) {
@@ -431,6 +485,7 @@
             }
 
             try {
+                await fitUploads(formData);
                 const response = await fetch('/api/m3/v1/partners/', {
                     method: 'POST',
                     headers: {
@@ -440,7 +495,9 @@
                     body: formData
                 });
 
-                const json = await response.json();
+                const json = response.status === 413
+                    ? { message: 'Ukuran foto terlalu besar untuk dikirim. Pilih foto yang lebih kecil.' }
+                    : await response.json();
 
                 if (response.ok && json.success) {
                     sessionStorage.setItem('flash_notification', JSON.stringify({
@@ -459,20 +516,11 @@
                     const errors = json.error?.fields || json.errors || {};
                     const errorMsg = json.error?.message || json.message || 'Pendaftaran partner gagal dikirim. Silakan periksa kembali data Anda.';
                     window.showNotification(errorMsg, 'error', 5000);
-                    let firstErrorStep = null;
-
-                    Object.entries(errors).forEach(([field, msg]) => {
-                        const fieldEl = registrationForm.elements.namedItem(field);
-                        const errBox = registrationForm.querySelector(`[data-field-errors="${field}"]`);
-                        setFieldError(fieldEl, errBox, msg);
-
-                        const step = Number(errBox?.closest('.registration-step')?.dataset.step) || 0;
-                        if (step && (!firstErrorStep || step < firstErrorStep)) firstErrorStep = step;
-                    });
+                    const firstErrorStep = showFieldErrors(errors);
 
                     const summary = registrationForm.querySelector('.form-summary');
                     if (summary) {
-                        summary.hidden = false;
+                        summary.hidden = !Object.keys(errors).length;
                         const errorList = summary.querySelector('.form-summary-errors');
                         if (errorList) {
                             errorList.replaceChildren();
@@ -495,8 +543,8 @@
                     submitButton.disabled = false;
                     submitButton.textContent = 'Kirim Pendaftaran';
                 }
-                // Fallback: submit form secara tradisional bila koneksi fetch mengalami isu jaringan
-                registrationForm.submit();
+                // Tetap di halaman ini supaya isian dan foto tidak hilang.
+                window.showNotification('Pendaftaran gagal dikirim karena koneksi bermasalah. Silakan coba lagi.', 'error', 8000);
             }
         });
 

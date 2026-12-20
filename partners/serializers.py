@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.validators import FileExtensionValidator, validate_email
 from django.db import transaction
 from rest_framework import serializers
@@ -18,6 +19,31 @@ from .validators import (
 )
 
 User = get_user_model()
+
+
+def _copy_upload(file):
+    """Salinan berkas unggahan. Satu berkas tidak bisa disimpan ke dua kolom,
+    karena berkas sementara dipindahkan saat disimpan pertama kali."""
+    file.seek(0)
+    copy = SimpleUploadedFile(file.name, file.read(), content_type=file.content_type)
+    file.seek(0)
+    return copy
+
+
+def _validate_identity_file(file, label):
+    """Berkas identitas: maksimal 5 MB, dan kalau bukan PDF harus benar-benar gambar."""
+    if not file:
+        return file
+    if file.size > 5 * 1024 * 1024:
+        raise serializers.ValidationError('Ukuran dokumen melebihi 5 MB.')
+    if not file.name.lower().endswith('.pdf'):
+        try:
+            serializers.ImageField().to_internal_value(file)
+        except (serializers.ValidationError, DjangoValidationError) as exc:
+            raise serializers.ValidationError(
+                f'Format berkas {label} harus berupa gambar JPG atau PNG.') from exc
+        file.seek(0)
+    return file
 
 
 def business_email_registered(email):
@@ -205,14 +231,10 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
         return value
 
     def validate_ktp(self, value):
-        if value and value.size > 5 * 1024 * 1024:
-            raise serializers.ValidationError('Ukuran dokumen melebihi 5 MB.')
-        return value
+        return _validate_identity_file(value, 'foto KTP')
 
     def validate_foto_pemegang_ktp(self, value):
-        if value and value.size > 5 * 1024 * 1024:
-            raise serializers.ValidationError('Ukuran dokumen melebihi 5 MB.')
-        return value
+        return _validate_identity_file(value, 'foto selfie KTP')
 
     def validate_password(self, value):
         if value:
@@ -269,10 +291,10 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
             attrs.setdefault('penanggung_jawab_nama', attrs['nama_lengkap'])
         if attrs.get('nik'):
             attrs.setdefault('penanggung_jawab_nik', attrs['nik'])
-        if attrs.get('ktp'):
-            attrs.setdefault('foto_ktp', attrs['ktp'])
-        if attrs.get('foto_pemegang_ktp'):
-            attrs.setdefault('foto_memegang_ktp', attrs['foto_pemegang_ktp'])
+        if attrs.get('ktp') and not attrs.get('foto_ktp'):
+            attrs['foto_ktp'] = _copy_upload(attrs['ktp'])
+        if attrs.get('foto_pemegang_ktp') and not attrs.get('foto_memegang_ktp'):
+            attrs['foto_memegang_ktp'] = _copy_upload(attrs['foto_pemegang_ktp'])
         if attrs.get('penanggung_jawab_nama'):
             attrs.setdefault('nama_lengkap', attrs['penanggung_jawab_nama'])
         if attrs.get('penanggung_jawab_nik'):

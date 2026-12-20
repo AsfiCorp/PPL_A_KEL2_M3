@@ -1,8 +1,14 @@
 """Test tindakan Retrospective Sprint 1: cek status pakai email usaha (T38)
 dan validasi di setiap langkah pendaftaran (T39)."""
+import os
+import tempfile
+from io import BytesIO
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 from rest_framework import serializers
 
 from .models import Partner
@@ -52,25 +58,89 @@ class TombolMataTest(TestCase):
             self.assertContains(res, f'aria-controls="{field}" data-password-toggle')
 
 
-class CekEmailTest(TestCase):
-    def cek(self, email, untuk):
-        res = self.client.get(reverse('partner_ui:check-email'), {'email': email, 'untuk': untuk})
+class CekLangkahTest(TestCase):
+    def cek(self, **data):
+        res = self.client.post(reverse('partner_ui:check-step'), data)
         self.assertEqual(res.status_code, 200)
-        return res.json()
+        return res.json()['errors']
 
-    def test_email_usaha_terdaftar_ditolak_di_kedua_langkah(self):
+    def test_email_sudah_terdaftar(self):
         make_partner('dipakai')
-        for untuk in ('akun', 'usaha'):
-            self.assertEqual(self.cek('Dipakai@contoh.com', untuk), {'terdaftar': True})
-
-    def test_email_akun_partner_lain_hanya_berlaku_untuk_akun(self):
         get_user_model().objects.create_user('lain', email='akun@example.test')
-        self.assertEqual(self.cek('akun@example.test', 'akun'), {'terdaftar': True})
-        self.assertEqual(self.cek('akun@example.test', 'usaha'), {'terdaftar': False})
+        pesan = 'Email sudah terdaftar.'
+        self.assertEqual(self.cek(account_email='Dipakai@contoh.com'), {'account_email': pesan})
+        self.assertEqual(self.cek(account_email='akun@example.test'), {'account_email': pesan})
+        self.assertEqual(self.cek(email_usaha='Dipakai@contoh.com'), {'email_usaha': pesan})
 
-    def test_email_baru_dan_kosong(self):
-        self.assertEqual(self.cek('baru@example.test', 'akun'), {'terdaftar': False})
-        self.assertEqual(self.cek('', 'akun'), {'terdaftar': False})
+    def test_nik_sudah_terdaftar(self):
+        make_partner('nik', nik='3217081234567891')
+        self.assertEqual(self.cek(nik='3217081234567891'), {'nik': 'NIK sudah terdaftar.'})
+
+    def test_aturan_lain_sama_dengan_saat_dikirim(self):
+        errors = self.cek(
+            account_email='baru@example.test', password='usaha1@example.test',
+            confirm_password='usaha1@example.test', email_usaha='usaha1@example.test')
+        self.assertEqual(list(errors), ['password'])
+        errors = self.cek(
+            nama_usaha='x' * 256, nomor_telepon_usaha='abc', email_usaha='a@b',
+            nama_lengkap='x' * 256, tempat_lahir='x' * 101, tanggal_lahir='2020-01-01')
+        self.assertEqual(set(errors), {
+            'nama_usaha', 'nomor_telepon_usaha', 'email_usaha',
+            'nama_lengkap', 'tempat_lahir', 'tanggal_lahir'})
+
+    def test_isian_benar_lolos_dan_tidak_disimpan(self):
+        self.assertEqual(self.cek(
+            account_email='baru@example.test', password='Rahasia123', confirm_password='Rahasia123',
+            nama_usaha='Toko', kategori_usaha='Produk', email_usaha='usaha@example.test',
+            nik='3217081234567892', tanggal_lahir='1995-04-12'), {})
+        self.assertFalse(Partner.objects.exists())
+
+    def test_hanya_post(self):
+        self.assertEqual(self.client.get(reverse('partner_ui:check-step')).status_code, 405)
+
+
+class BerkasIdentitasTest(TestCase):
+    """Form mengirim tiap foto sekali; backend mengisi kolom pasangannya."""
+
+    def setUp(self):
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        override = override_settings(MEDIA_ROOT=media.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def kirim(self, ktp):
+        foto = BytesIO()
+        Image.new('RGB', (20, 20)).save(foto, 'PNG')
+        return self.client.post('/api/m3/v1/partners/', {
+            'complete_registration': 'true', 'account_email': 'baru@example.test',
+            'password': 'Rahasia123', 'confirm_password': 'Rahasia123',
+            'nama_usaha': 'Toko', 'kategori_usaha': 'Produk', 'deskripsi_usaha': 'd', 'alamat_usaha': 'a',
+            'nomor_telepon_usaha': '081234567890', 'email_usaha': 'usaha@example.test',
+            'nama_lengkap': 'Baru', 'nik': '3217081234567892', 'tempat_lahir': 'Bandung',
+            'tanggal_lahir': '1995-04-12',
+            'ktp': SimpleUploadedFile('ktp.png', ktp, 'image/png'),
+            'foto_pemegang_ktp': SimpleUploadedFile('selfie.png', foto.getvalue(), 'image/png'),
+        })
+
+    def test_foto_besar_tersimpan_di_kedua_kolom(self):
+        # Di atas 2,5 MB Django memakai berkas sementara yang dipindahkan saat disimpan.
+        foto = BytesIO()
+        Image.frombytes('RGB', (1000, 1000), os.urandom(3_000_000)).save(foto, 'PNG')
+        res = self.kirim(foto.getvalue())
+        self.assertEqual(res.status_code, 201, res.content)
+        partner = Partner.objects.get()
+        for field in (partner.ktp, partner.foto_ktp):
+            with field.open('rb') as saved:
+                self.assertTrue(saved.read() == foto.getvalue())
+        self.assertTrue(partner.foto_memegang_ktp)
+
+    def test_berkas_bukan_gambar_ditolak(self):
+        res = self.kirim(b'bukan gambar')
+        self.assertEqual(res.status_code, 422)
+        self.assertEqual(res.json()['error']['fields'], {
+            'ktp': 'Format berkas foto KTP harus berupa gambar JPG atau PNG.'})
+        self.assertFalse(Partner.objects.exists())
 
 
 class TeleponTest(TestCase):

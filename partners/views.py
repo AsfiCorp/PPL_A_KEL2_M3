@@ -7,7 +7,8 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_POST
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -20,11 +21,7 @@ from .public_api import (
     MSG_REGISTRATION_NOT_FOUND,
     catalog_list,
 )
-from .serializers import (
-    PartnerRegistrationSerializer,
-    account_email_registered,
-    business_email_registered,
-)
+from .serializers import PartnerRegistrationSerializer
 
 
 def home(request):
@@ -115,17 +112,29 @@ def register_partner(request):
     )
 
 
-@never_cache
-@require_GET
-def check_email(request):
-    """Cek email saat klik Lanjutkan di form pendaftaran (T39).
+# Isian teks yang dicek saat klik Lanjutkan. Berkas dicek di browser.
+STEP_CHECK_FIELDS = (
+    'account_email', 'password', 'confirm_password',
+    'nama_usaha', 'kategori_usaha', 'deskripsi_usaha', 'alamat_usaha',
+    'nomor_telepon_usaha', 'email_usaha',
+    'nama_lengkap', 'nik', 'tempat_lahir', 'tanggal_lahir',
+)
 
-    `untuk=akun` untuk email akun, `untuk=usaha` untuk email usaha. Aturannya
-    sama dengan yang dipakai saat pendaftaran dikirim.
+
+@sensitive_post_parameters()
+@never_cache
+@require_POST
+def check_step(request):
+    """Cek isian sampai langkah yang sedang dibuka saat klik Lanjutkan (T39).
+
+    Memakai serializer pendaftaran yang sama dengan saat dikirim, jadi aturan
+    seperti email dan NIK sudah terdaftar tidak baru muncul setelah Konfirmasi.
+    Tidak ada data yang disimpan.
     """
-    email = request.GET.get('email', '').strip()
-    registered = account_email_registered if request.GET.get('untuk') == 'akun' else business_email_registered
-    return JsonResponse({'terdaftar': bool(email) and registered(email)})
+    data = {name: request.POST[name] for name in STEP_CHECK_FIELDS if name in request.POST}
+    serializer = PartnerRegistrationSerializer(data=data, partial=True, context={'request': request})
+    serializer.is_valid()
+    return JsonResponse({'errors': {name: str(errors[0]) for name, errors in serializer.errors.items()}})
 
 
 def _status_lookup_page(request, email='', error=None):

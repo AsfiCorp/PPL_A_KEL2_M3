@@ -252,6 +252,8 @@ class PartnerRegistrationAPITestCase(APITestCase):
         self.assertEqual(partner.status, 'pending')
 
     def test_completed_registration_creates_account_and_saves_responsible_documents(self):
+        foto = io.BytesIO()
+        Image.new('RGB', (20, 20)).save(foto, 'JPEG')
         payload = {
             **self.valid_payload,
             'email_usaha': 'toko.lengkap@example.com',
@@ -263,7 +265,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
             'ktp': SimpleUploadedFile('ktp.pdf', b'%PDF-1.4 ktp', content_type='application/pdf'),
             'foto_pemegang_ktp': SimpleUploadedFile(
                 'pemegang-ktp.jpg',
-                b'foto pemegang ktp',
+                foto.getvalue(),
                 content_type='image/jpeg',
             ),
             'account_email': 'siti.account@example.com',
