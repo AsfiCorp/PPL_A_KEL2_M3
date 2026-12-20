@@ -9,89 +9,91 @@
     <link rel="icon" type="image/svg+xml" href="{% static 'partners/favicon.svg' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'partners/admin_dashboard.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'partners/admin_login.css' %}">
     <script src="{% static 'partners/admin_dashboard.js' %}" defer></script>
     <script src="{% static 'partners/m1_session.js' %}" defer></script>
 </head>
-<body class="admin-login-shell">
-    <main class="admin-login-layout">
-        <section class="admin-login-brand-panel">
-            <a class="admin-login-brand" href="{% url 'partner_ui:admin-login' %}">
-                {% include 'partners/_logo_mark.html' %}
-                <span>Araya Business Hub</span>
-            </a>
-            <div class="admin-login-brand-copy">
-                <span class="admin-login-overline"><span></span> Administrator</span>
-                <h1>Kelola kemitraan dengan lebih terarah.</h1>
-                <p>Verifikasi pendaftaran, pantau partner aktif, dan kelola informasi usaha dari satu tempat.</p>
-            </div>
-            <div class="admin-login-visual" aria-hidden="true">
-                <div class="admin-login-orbit"></div>
-                <div class="admin-login-floating-card admin-login-floating-card-top">
-                    <span class="admin-login-floating-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-                    </span>
-                    <span><strong>Partner terverifikasi</strong><small>Siap tampil di katalog</small></span>
-                </div>
-                <div class="admin-login-dashboard-card">
-                    <div class="admin-login-dashboard-heading"><span>Ringkasan partner</span><span></span></div>
-                    <div class="admin-login-dashboard-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                    <div class="admin-login-dashboard-legend"><span></span> Pertumbuhan kemitraan</div>
-                </div>
-                <div class="admin-login-floating-card admin-login-floating-card-bottom">
-                    <span class="admin-login-avatar-stack"><i>P</i><i>P</i><i>+</i></span>
-                    <span><strong>Manajemen partner</strong><small>Semua data dalam satu ruang</small></span>
+<body>
+    {# Tampilan mengikuti halaman login M1 (AuthLayout dan Login di ppl-m1-fe). #}
+    <div class="login-layout">
+        <aside class="login-side login-photo">
+            <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=1200" srcset="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=800 800w, https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=1200 1200w, https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=1600 1600w" sizes="50vw" alt="">
+            <div class="login-side-content">
+                <span class="login-logo is-light">{% include 'partners/_logo_mark.html' %}<span>Araya Business Hub</span></span>
+                <div>
+                    <p class="login-side-title">Verifikasi dan kelola partner dari satu tempat.</p>
+                    <p class="login-side-text">Setiap keputusan tercatat beserta admin dan alasannya, sehingga riwayat partner selalu jelas.</p>
                 </div>
             </div>
-            <p class="admin-login-copyright">© 2026 Araya Business Hub</p>
-        </section>
+        </aside>
 
-        <section class="admin-login-main">
-            <div class="admin-login-card">
-                <span class="admin-login-mobile-brand">Araya Business Hub <span>· Admin</span></span>
-                <span class="admin-login-chip"><span></span> Portal administrator</span>
-                <h2>Selamat datang kembali</h2>
-                <p class="admin-login-subtitle">Masuk dengan akun administrator untuk melanjutkan.</p>
+        <main class="login-main">
+            <div class="login-topbar">
+                <span class="login-logo">{% include 'partners/_logo_mark.html' %}<span>Araya Business Hub</span></span>
+                <button class="login-theme-toggle" type="button" aria-label="Ganti ke tema gelap" data-theme-toggle>
+                    <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A8.5 8.5 0 0 1 11 3.1 8.5 8.5 0 1 0 20.9 13Z"/></svg>
+                    <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                </button>
+            </div>
 
-                {% if form.non_field_errors %}
-                    <div class="admin-login-error" role="alert">{{ form.non_field_errors }}</div>
-                {% endif %}
+            <div class="login-content">
+                <div class="login-banner login-photo">
+                    <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=1200" srcset="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=800 800w, https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=1200 1200w, https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&amp;fit=crop&amp;q=70&amp;w=1600 1600w" sizes="(min-width: 640px) 384px, 100vw" alt="">
+                    <p>Verifikasi dan kelola partner dari satu tempat.</p>
+                </div>
+                <div class="login-panel">
+                    <h1>Selamat datang kembali</h1>
+                    <p class="login-subtitle">Masuk dengan akun yang telah didaftarkan administrator.</p>
 
-                <form method="post" class="admin-login-form">
-                    {% csrf_token %}
-                    {% for field in form %}
-                        <div class="admin-login-field">
-                            {{ field.label_tag }}
-                            <div class="admin-login-input-wrap">
-                                {% if field.name == "username" %}
-                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-                                {% else %}
-                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                                {% endif %}
-                                {{ field }}
-                                {% if field.name == "password" %}
-                                    <button class="admin-login-password-toggle" type="button" aria-label="Tampilkan kata sandi" data-password-toggle>
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-                                    </button>
-                                {% endif %}
+                    <form method="post" class="login-form" novalidate>
+                        {% csrf_token %}
+                        {% for error in form.non_field_errors %}
+                            <p class="login-alert" role="alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>{{ error }}</span></p>
+                        {% empty %}
+                            {% for message in messages %}
+                                <p class="login-alert is-info" role="status"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>{{ message }}</span></p>
+                            {% endfor %}
+                        {% endfor %}
+                        {% for field in form %}
+                            <div class="login-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                <div class="login-input admin-login-input-wrap{% if field.errors %} is-invalid{% endif %}">
+                                    {% if field.name == "username" %}
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                    {% else %}
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
+                                    {% endif %}
+                                    {{ field }}
+                                    {% if field.name == "password" %}
+                                        <button class="login-password-toggle" type="button" aria-label="Tampilkan kata sandi" aria-pressed="false" data-password-toggle>
+                                            <svg class="icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
+                                            <svg class="icon-eye-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08a10.74 10.74 0 0 1 11.2 6.57 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.44 2.49"/><path d="M14.08 14.16a3 3 0 0 1-4.24-4.24"/><path d="M17.48 17.5a10.75 10.75 0 0 1-15.42-5.15 1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14"/><path d="m2 2 20 20"/></svg>
+                                        </button>
+                                    {% endif %}
+                                </div>
+                                {% for error in field.errors %}<p class="login-field-error">{{ error }}</p>{% endfor %}
                             </div>
-                            {% for error in field.errors %}<span class="admin-login-field-error">{{ error }}</span>{% endfor %}
-                        </div>
-                    {% endfor %}
-                    <input type="hidden" name="next" value="{{ next }}">
-                    <label class="admin-login-remember"><input type="checkbox" name="remember_me" checked><span>Ingat saya</span></label>
-                    <button class="admin-login-submit" type="submit">Masuk <span aria-hidden="true">→</span></button>
-                </form>
-                <form method="post" action="{% url 'partner_ui:admin-login-m1' %}" data-m1-login="{% if auto_login %}true{% else %}false{% endif %}" hidden>
-                    {% csrf_token %}
-                    <input type="hidden" name="token">
-                    <input type="hidden" name="next" value="{{ next }}">
-                </form>
-                <p class="admin-login-help">Akses administrator hanya untuk petugas yang berwenang. Hubungi pengelola jika Anda memerlukan akses.</p>
+                        {% endfor %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                        <label class="login-remember">
+                            <input type="checkbox" name="remember_me" checked>
+                            <span class="login-check"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+                            <span>Ingat saya</span>
+                        </label>
+                        <button class="login-submit" type="submit">Masuk <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+                    </form>
+                    <form method="post" action="{% url 'partner_ui:admin-login-m1' %}" data-m1-login="{% if auto_login %}true{% else %}false{% endif %}" hidden>
+                        {% csrf_token %}
+                        <input type="hidden" name="token">
+                        <input type="hidden" name="next" value="{{ next }}">
+                    </form>
+                    <p class="login-help">Belum punya akun atau lupa kata sandi? Hubungi administrator organisasi Anda.</p>
+                </div>
             </div>
-            <p class="admin-login-mobile-copyright">© 2026 Araya Business Hub</p>
-        </section>
-    </main>
+
+            <p class="login-copyright">© {% now "Y" %} Araya Business Hub</p>
+        </main>
+    </div>
 </body>
 </html>

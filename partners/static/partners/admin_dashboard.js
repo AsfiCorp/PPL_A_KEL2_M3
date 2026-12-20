@@ -58,6 +58,7 @@
             if (!input) return;
             const reveal = input.type === 'password';
             input.type = reveal ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(reveal));
             button.setAttribute('aria-label', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
         });
     });

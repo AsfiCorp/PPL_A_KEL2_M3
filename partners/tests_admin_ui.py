@@ -72,7 +72,7 @@ class PartnerAdminUITestCase(AdminApiTestBase):
                 {"username": "admin@example.test", "password": "rahasia"},
             )
 
-        self.assertContains(page, "Portal administrator")
+        self.assertContains(page, "Selamat datang kembali")
         login.assert_called_once_with("admin@example.test", "rahasia")
         self.assertRedirects(response, reverse("partner_ui:admin-dashboard"))
         self.assertEqual(self.client.session["m1_token"], "token-baru")
