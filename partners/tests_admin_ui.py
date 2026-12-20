@@ -63,39 +63,38 @@ class PartnerAdminUITestCase(AdminApiTestBase):
             f"{reverse('partner_ui:admin-login')}?next={url}",
         )
 
-    def test_sign_in_with_m1_account(self):
+    @override_settings(M1_PORTAL_URL="https://portal.test")
+    def test_login_page_has_no_form_and_points_to_m1(self):
         self.sign_out()
-        page = self.client.get(reverse("partner_ui:admin-login"))
-        with mock.patch("partners.m1_client.login", return_value="token-baru") as login:
-            response = self.client.post(
-                reverse("partner_ui:admin-login"),
-                {"username": "admin@example.test", "password": "rahasia"},
-            )
+        url = reverse("partner_ui:admin-login")
+        page = self.client.get(url)
 
-        self.assertContains(page, "Portal administrator")
-        login.assert_called_once_with("admin@example.test", "rahasia")
+        self.assertContains(page, 'data-m1-session="masuk"')
+        self.assertContains(page, 'data-m1-login-url="https://portal.test/login"')
+        self.assertNotContains(page, 'type="password"')
+        self.assertEqual(self.client.post(url, {"username": "a", "password": "x"}).status_code, 405)
+
+    def test_signed_in_admin_skips_login_page(self):
+        response = self.client.get(reverse("partner_ui:admin-login"))
         self.assertRedirects(response, reverse("partner_ui:admin-dashboard"))
-        self.assertEqual(self.client.session["m1_token"], "token-baru")
 
-    def test_wrong_password_and_m1_down_show_message(self):
+    def test_rejected_account_gets_message_without_redirect_loop(self):
         self.sign_out()
-        url, data = reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
-        with mock.patch("partners.m1_client.login", return_value=None):
-            self.assertContains(self.client.post(url, data), "Email atau kata sandi salah.")
-        with mock.patch("partners.m1_client.login", side_effect=M1Unavailable()):
-            self.assertContains(self.client.post(url, data), MSG_M1_UNAVAILABLE)
-        self.assertNotIn("m1_token", self.client.session)
-
-    def test_account_without_m3_permission_cannot_sign_in(self):
-        self.sign_out()
+        url = reverse("partner_ui:admin-login-m1")
         self.get_me.return_value = ME_PARTNER
-        with mock.patch("partners.m1_client.login", return_value="token-partner"):
-            response = self.client.post(
-                reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
-            )
-
+        response = self.client.post(url, {"token": "token-partner"})
         self.assertContains(response, "Akun ini tidak memiliki akses administrator.")
+        self.assertContains(response, 'data-m1-session="error"')
+        self.get_me.side_effect = M1Unavailable()
+        self.assertContains(self.client.post(url, {"token": "t"}), MSG_M1_UNAVAILABLE)
         self.assertNotIn("m1_token", self.client.session)
+
+    @override_settings(M1_PORTAL_URL="https://portal.test")
+    def test_back_to_m1_dashboard_link(self):
+        url = reverse("partner_ui:admin-dashboard")
+        self.assertContains(self.client.get(url), 'href="https://portal.test/profile"')
+        self.get_me.return_value = {**ME_ADMIN, "is_super_admin": True}
+        self.assertContains(self.client.get(url), 'href="https://portal.test/admin"')
 
     def test_sign_in_with_m1_portal_token(self):
         self.sign_out()
@@ -116,17 +115,12 @@ class PartnerAdminUITestCase(AdminApiTestBase):
         self.assertEqual(self.client.post(url, {"token": "palsu"}).status_code, 200)
         self.assertNotIn("m1_token", self.client.session)
 
-    def test_logout_revokes_only_tokens_made_by_m3(self):
+    def test_logout_ends_m3_and_m1_session(self):
         with mock.patch("partners.m1_client.logout") as logout:
-            self.client.post(reverse("partner_ui:admin-logout"))
-            logout.assert_not_called()
-            self.assertNotIn("m1_token", self.client.session)
-            with mock.patch("partners.m1_client.login", return_value="token-baru"):
-                self.client.post(
-                    reverse("partner_ui:admin-login"), {"username": "a@b.test", "password": "x"}
-                )
-            self.client.post(reverse("partner_ui:admin-logout"))
-            logout.assert_called_once_with("token-baru")
+            response = self.client.post(reverse("partner_ui:admin-logout"))
+        logout.assert_called_once_with("token-admin")
+        self.assertContains(response, 'data-m1-session="keluar"')
+        self.assertNotIn("m1_token", self.client.session)
 
     def test_expired_token_and_m1_down(self):
         url = reverse("partner_ui:admin-dashboard")

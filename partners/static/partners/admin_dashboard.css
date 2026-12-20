@@ -2208,6 +2208,11 @@ textarea.admin-form-control {
     font-weight: 600;
 }
 
+a.admin-login-submit {
+    margin-top: var(--space-4);
+    text-decoration: none;
+}
+
 .admin-login-submit:hover {
     background: var(--primary-hover);
 }
