@@ -285,6 +285,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
         self.assertEqual(str(partner.tanggal_lahir), payload['tanggal_lahir'])
         self.assertTrue(partner.ktp)
         self.assertTrue(partner.foto_pemegang_ktp)
+        self.assertEqual(partner.email_akun, payload['account_email'])
         self.assertEqual(partner.user.email, payload['account_email'])
         self.assertTrue(partner.user.check_password(payload['password']))
 

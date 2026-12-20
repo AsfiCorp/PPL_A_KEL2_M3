@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.validators import FileExtensionValidator, validate_email
 from django.db import transaction
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import Partner
@@ -60,13 +61,18 @@ def _validate_identity_file(file, label):
     return file
 
 
-def business_email_registered(email):
-    return Partner.objects.filter(email_usaha__iexact=email).exists()
+def partner_email_registered(email, exclude_pk=None):
+    """Email sudah dipakai partner lain, sebagai email usaha atau email akun."""
+    return (
+        Partner.objects.filter(Q(email_usaha__iexact=email) | Q(email_akun__iexact=email))
+        .exclude(pk=exclude_pk)
+        .exists()
+    )
 
 
 def account_email_registered(email):
     """Email akun tidak boleh sama dengan email usaha atau akun partner lain."""
-    if business_email_registered(email):
+    if partner_email_registered(email):
         return True
     try:
         from django.db import connection
@@ -202,10 +208,7 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(email_format_message(value)) from exc
 
         normalized_email = value.lower()
-        duplicate_qs = Partner.objects.filter(email_usaha__iexact=normalized_email)
-        if self.instance:
-            duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
-        if duplicate_qs.exists():
+        if partner_email_registered(normalized_email, self.instance.pk if self.instance else None):
             raise serializers.ValidationError('Email sudah terdaftar.')
         return normalized_email
 
@@ -318,7 +321,8 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         validated_data.pop('complete_registration', None)
-        account_email = validated_data.pop('account_email', '')
+        account_email = validated_data.pop('account_email', '').lower()
+        validated_data['email_akun'] = account_email or None
         password = validated_data.pop('password', None)
         validated_data.pop('confirm_password', None)
         validated_data['status'] = Partner.StatusPendaftaran.PENDING

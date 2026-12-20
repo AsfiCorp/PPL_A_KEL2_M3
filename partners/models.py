@@ -61,6 +61,9 @@ class Partner(models.Model):
     alamat_usaha = models.TextField()
     nomor_telepon_usaha = models.CharField(max_length=30)
     email_usaha = models.EmailField(unique=True)
+    # Email login di M1, dari langkah pertama pendaftaran. Kosong untuk pendaftar
+    # lama, yang login dengan email usaha.
+    email_akun = models.EmailField(unique=True, null=True, blank=True)
     profil_usaha = models.ImageField(
         upload_to=upload_profil_usaha,
         null=True,
@@ -116,6 +119,10 @@ class Partner(models.Model):
         indexes = [
             models.Index(fields=['status', 'unit_usaha_id'], name='partners_status_unit_idx'),
         ]
+
+    @property
+    def email_login(self):
+        return self.email_akun or self.email_usaha
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None

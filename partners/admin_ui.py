@@ -4,7 +4,6 @@ Aksi setujui, tolak, tangguhkan, dan aktifkan menjalankan view API yang sama
 (admin_api.py), supaya aturan, akun M1, email, dan event ke M5 tidak berbeda.
 """
 from django.contrib import messages
-from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
@@ -67,13 +66,9 @@ def _masked_nik(partner):
 
 
 def _partner_detail_context(partner, **extra):
-    try:
-        account_email = partner.user.email if partner.user_id else partner.email_usaha
-    except ObjectDoesNotExist:
-        account_email = partner.email_usaha
     return {
         "partner": _status_meta(partner),
-        "account_email": account_email,
+        "account_email": partner.email_login,
         "masked_nik": _masked_nik(partner),
         "profile_url": _file_url(partner.profil_usaha),
         "ktp_url": _file_url(partner.foto_ktp) or _file_url(partner.ktp),
@@ -140,6 +135,7 @@ def _render_partner_list(request, mode, extra_context=None):
         search = (
             Q(nama_usaha__icontains=query)
             | Q(email_usaha__icontains=query)
+            | Q(email_akun__icontains=query)
             | Q(penanggung_jawab_nama__icontains=query)
             | Q(nama_lengkap__icontains=query)
         )

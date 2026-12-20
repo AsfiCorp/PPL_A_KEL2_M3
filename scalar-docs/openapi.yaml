@@ -443,6 +443,11 @@ components:
           type: string
           format: email
           example: roti.barokah@example.com
+        email_akun:
+          type: [string, "null"]
+          format: email
+          description: Email login partner di M1. Kosong untuk pendaftar lama, yang login dengan `email_usaha`.
+          example: budi.santoso@example.com
         penanggung_jawab_nama:
           type: string
           example: Budi Santoso
@@ -610,7 +615,7 @@ components:
             - Akun login partner sudah ada dan berhasil ditautkan.
             - Akun login partner sudah ada.
             - Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem.
-            - Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya.
+            - Email akun partner ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya.
             - Data akun partner ditolak oleh sistem akun.
             - Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat.
             - Password partner tidak tersedia (pesan lengkap dari M3).
@@ -760,6 +765,11 @@ paths:
                   type: string
                   format: email
                   example: roti.barokah@example.com
+                account_email:
+                  type: string
+                  format: email
+                  description: Email untuk login di M1 setelah disetujui. Boleh sama dengan `email_usaha`. Kalau kosong, login memakai `email_usaha`.
+                  example: budi.santoso@example.com
                 password:
                   type: string
                   format: password

@@ -268,6 +268,13 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         self.assertEqual(p.m1_user_id, 501)
         self.assertIsNone(p.password_encrypted)
 
+    def test_akun_m1_memakai_email_akun(self):
+        p = make_partner("a", email_akun="pemilik@contoh.com")
+        body = self.approve(p).json()
+        self.assertEqual(self.create_user.call_args.args[1]["email"], "pemilik@contoh.com")
+        self.assertEqual(body["data"]["email_akun"], "pemilik@contoh.com")
+        self.assertEqual(body["data"]["email_usaha"], "a@contoh.com")
+
     @override_settings(M3_PARTNER_DIVISION="mitra", M3_PARTNER_ROLE="partner_admin")
     def test_role_dan_division_dari_env(self):
         self.approve(make_partner("a"))
@@ -317,7 +324,7 @@ class AdminApproveM1AccountTest(AdminApiTestBase):
         p = make_partner("a")
         body = self.approve(p).json()
         self.assertEqual(body["m1_account"], {
-            "created": False, "message": "Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."})
+            "created": False, "message": "Email akun partner ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."})
         p.refresh_from_db()
         self.assertIsNone(p.m1_user_id)
 

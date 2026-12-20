@@ -83,7 +83,7 @@ MSG_M1_NO_PASSWORD = (
     "Password pendaftaran tidak tersedia, sehingga akun login partner tidak bisa dibuat otomatis."
 )
 MSG_M1_FORBIDDEN = "Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem."
-MSG_M1_DUPLICATE = "Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."
+MSG_M1_DUPLICATE = "Email akun partner ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."
 MSG_M1_REJECTED = "Data akun partner ditolak oleh sistem akun."
 MSG_M1_DOWN = "Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat."
 
@@ -126,6 +126,7 @@ def serialize_admin_partner(p):
         "alamat_usaha": p.alamat_usaha,
         "nomor_telepon_usaha": p.nomor_telepon_usaha,
         "email_usaha": p.email_usaha,
+        "email_akun": p.email_akun,
         "penanggung_jawab_nama": p.penanggung_jawab_nama or p.nama_lengkap or None,
         "penanggung_jawab_nik": p.penanggung_jawab_nik or p.nik or None,
         "tempat_lahir": p.tempat_lahir,
@@ -239,7 +240,7 @@ def _m1_user_payload(partner, password):
     payload = {
         "partner_id": partner.id,
         "name": (partner.penanggung_jawab_nama or partner.nama_lengkap or partner.nama_usaha)[:150],
-        "email": partner.email_usaha,
+        "email": partner.email_login,
         "password": password,
         "role": settings.M3_PARTNER_ROLE,
         "unit_usaha_id": partner.unit_usaha_id,
@@ -338,6 +339,7 @@ class AdminPartnerListView(M3AdminAPIView):
             qs = qs.filter(
                 Q(nama_usaha__icontains=q)
                 | Q(email_usaha__icontains=q)
+                | Q(email_akun__icontains=q)
                 | Q(penanggung_jawab_nama__icontains=q)
                 | Q(nama_lengkap__icontains=q)
             )

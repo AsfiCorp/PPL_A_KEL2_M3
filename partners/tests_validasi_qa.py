@@ -186,6 +186,30 @@ class EmailAkunDobelTest(APITestCase):
         self.assertEqual(res.data["message"], "Email sudah terdaftar.")
         self.assertEqual(res.data["error"]["fields"]["account_email"], "Email sudah terdaftar.")
 
+    def test_email_akun_disimpan_dan_tidak_bisa_dipakai_pendaftar_lain(self):
+        res = self.client.post(self.url, {
+            **self.payload, "email_usaha": "sama@qa.test", "account_email": "Sama@qa.test",
+        }, format="json")
+        self.assertEqual(res.status_code, 201)  # boleh sama dengan email usahanya sendiri
+        self.client.post(self.url, {
+            **self.payload, "email_usaha": "toko@qa.test", "account_email": "Pemilik@qa.test",
+        }, format="json")
+        partner = Partner.objects.get(email_usaha="toko@qa.test")
+        self.assertEqual(partner.email_akun, "pemilik@qa.test")
+        self.assertEqual(partner.email_login, "pemilik@qa.test")
+        for extra, field in (
+            ({"email_usaha": "lain@qa.test", "account_email": "PEMILIK@qa.test"}, "account_email"),
+            ({"email_usaha": "PEMILIK@qa.test"}, "email_usaha"),
+        ):
+            res = self.client.post(self.url, {**self.payload, **extra}, format="json")
+            self.assertEqual(res.status_code, 409)
+            self.assertEqual(res.data["error"]["fields"][field], "Email sudah terdaftar.")
+
+    def test_tanpa_email_akun_login_memakai_email_usaha(self):
+        partner = Partner.objects.get(email_usaha="dobel@qa.test")
+        self.assertIsNone(partner.email_akun)
+        self.assertEqual(partner.email_login, "dobel@qa.test")
+
     def test_email_usaha_dobel_tetap_409(self):
         res = self.client.post(self.url, {**self.payload, "nama_usaha": "Kopi B"}, format="json")
         self.assertEqual(res.status_code, 409)
