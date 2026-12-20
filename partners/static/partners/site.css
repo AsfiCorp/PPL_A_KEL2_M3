@@ -642,8 +642,7 @@ textarea.is-invalid {
    Status Pendaftaran Card (4-Status Pending, ditolak, terverifikasi)
    ============================================================================== */
 .status-card {
-    max-width: 960px;
-    margin: 0 auto;
+    width: 100%;
     padding: 48px;
     background-color: var(--surface);
     border: 1px solid var(--border);
@@ -690,7 +689,7 @@ textarea.is-invalid {
 
 /* Info Box Pending */
 .status-notice {
-    margin-top: 24px;
+    margin-top: 20px;
     border: 1px solid var(--border-input);
     border-radius: var(--radius-md);
     padding: 16px 20px;
@@ -702,8 +701,11 @@ textarea.is-invalid {
     color: var(--text-muted);
     font-size: 13.5px;
     line-height: 1.5;
-    max-width: 780px;
-    margin: 20px auto 0;
+}
+
+.status-notice p {
+    max-width: none;
+    margin: 0;
 }
 
 .status-notice-icon {
