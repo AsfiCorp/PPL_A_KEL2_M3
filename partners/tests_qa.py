@@ -300,11 +300,11 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         # Cek halaman status mengunci navigasi
         res_status = self.client.get(self.status_url)
         self.assertEqual(res_status.status_code, 200)
-        self.assertContains(res_status, 'Pendaftaran Partner Menunggu Persetujuan')
+        self.assertContains(res_status, 'Pendaftaran Berhasil Dikirim')
         self.assertContains(res_status, 'data-registration-status="pending"')
         self.assertContains(res_status, 'Pending Store QA')
         self.assertContains(res_status, 'pending.qa@example.com')
-        self.assertContains(res_status, 'Tanggal Daftar')
+        self.assertContains(res_status, 'Tanggal Pengajuan')
         self.assertContains(res_status, 'Kembali ke Beranda')
 
     def test_t12_1_rejected_status_shows_retry_button(self):
@@ -356,7 +356,7 @@ class TestM3US1FormStepperAndStatusQA(TestCase):
         self.assertEqual(status_page.status_code, 200)
         self.assertContains(status_page, partner.nama_usaha)
         self.assertContains(status_page, partner.email_usaha)
-        self.assertContains(status_page, 'Pendaftaran Partner Terverifikasi')
+        self.assertContains(status_page, 'Pendaftaran Partner Berhasil Diverifikasi')
         self.assertContains(status_page, 'Login ke Akun')
 
         missing_page = self.client.get(

@@ -62,7 +62,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
 
         self.assertEqual(status_response.status_code, 200)
         self.assertContains(status_response, self.valid_payload['nama_usaha'])
-        self.assertContains(status_response, 'Pendaftaran Partner Menunggu Persetujuan')
+        self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
 
     def test_post_partner_registration_v1_contract_compliance(self):
         """
@@ -389,11 +389,11 @@ class PartnerRegistrationUITestCase(TestCase):
 
         status_response = self.client.get(response.url)
         self.assertEqual(status_response.status_code, 200)
-        self.assertContains(status_response, 'Pendaftaran Partner Menunggu Persetujuan')
+        self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
         self.assertContains(status_response, 'Toko UI Test')
         self.assertContains(status_response, self.valid_payload['email_usaha'])
-        self.assertContains(status_response, 'Pendaftaran Partner Menunggu Persetujuan')
-        self.assertContains(status_response, 'sedang diperiksa Administrator')
+        self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
+        self.assertContains(status_response, 'akan meninjau data pendaftaran Anda')
         self.assertContains(status_response, 'Kembali ke Beranda')
 
         home_response = self.client.get(reverse('partner_ui:home'))
@@ -402,7 +402,7 @@ class PartnerRegistrationUITestCase(TestCase):
         partner.status = Partner.StatusPendaftaran.TERVERIFIKASI
         partner.save(update_fields=['status', 'updated_at'])
         verified_response = self.client.get(response.url)
-        self.assertContains(verified_response, 'Pendaftaran Partner Terverifikasi')
+        self.assertContains(verified_response, 'Pendaftaran Partner Berhasil Diverifikasi')
         self.assertContains(verified_response, 'Terverifikasi')
         self.assertContains(verified_response, 'href="https://ppl-m1-fe.vercel.app/"')
         self.assertContains(verified_response, 'Login ke Akun')
@@ -414,7 +414,7 @@ class PartnerRegistrationUITestCase(TestCase):
         self.assertContains(store_response, 'Pendaftaran Partner')
         self.assertContains(store_response, 'Toko UI Test')
         self.assertContains(store_response, 'Kategori Usaha')
-        self.assertContains(store_response, 'Tanggal Daftar')
+        self.assertContains(store_response, 'Tanggal Pengajuan')
         self.assertContains(store_response, 'Terverifikasi')
         self.assertNotContains(store_response, 'Pendaftaran partner</a>')
 
@@ -470,7 +470,7 @@ class PartnerRegistrationUITestCase(TestCase):
         self.assertEqual(partner.user.email, 'siti.ui@example.com')
         status_response = self.client.get(response.url)
         self.assertEqual(status_response.status_code, 200)
-        self.assertContains(status_response, 'Pendaftaran Partner Menunggu Persetujuan')
+        self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
         self.assertContains(status_response, 'Toko UI Test')
 
     def test_invalid_registration_renders_field_errors(self):
@@ -519,7 +519,7 @@ class PartnerRegistrationUITestCase(TestCase):
         response = self.client.get(reverse('partner_ui:registration-status'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Pendaftaran Partner Ditolak')
-        self.assertContains(response, 'Alasan penolakan')
+        self.assertContains(response, 'Alasan Penolakan')
         self.assertContains(response, 'Dokumen legalitas tidak lengkap.')
         self.assertContains(response, 'Coba Mendaftar Kembali')
         self.assertContains(response, 'href="/pendaftaran-partner/"')

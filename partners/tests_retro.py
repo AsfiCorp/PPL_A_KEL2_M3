@@ -50,7 +50,7 @@ class CekStatusTest(TestCase):
         Partner.objects.filter(pk=partner.pk).update(
             status='ditangguhkan', alasan_penangguhan='Pesanan tidak dikirim.')
         res = self.client.get(self.url, {'email': 'TANGGUH@contoh.com'})
-        self.assertContains(res, 'Alasan penangguhan')
+        self.assertContains(res, 'Alasan Penangguhan')
         self.assertContains(res, 'Pesanan tidak dikirim.')
 
 
