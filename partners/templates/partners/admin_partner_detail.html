@@ -122,18 +122,113 @@
             </form>
         </dialog>
     {% elif mode == 'management' %}
-        <div class="admin-decision-bar">
-            <p>Kelola status partner ini.</p>
-            <div class="admin-decision-actions">
-                {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
-                    <button class="admin-danger-button" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
+        {% if partner.status == 'ditangguhkan' or partner.status == 'suspend' %}
+            <section class="admin-detail-card" id="banding" aria-labelledby="banding-title">
+                <header class="admin-card-header">
+                    <h2 id="banding-title">Banding</h2>
+                    {% if pending_appeal %}<span class="admin-status-badge is-pending">Menunggu keputusan</span>{% endif %}
+                </header>
+                {% if pending_appeal %}
+                    <dl class="admin-detail-grid">
+                        <div><dt>Diajukan</dt><dd>{{ pending_appeal.created_at|date:"d M Y, H.i" }}</dd></div>
+                        <div class="is-span-2"><dt>Link bukti</dt><dd>{% if pending_appeal.link_bukti %}<a class="admin-table-link" href="{{ pending_appeal.link_bukti }}" target="_blank" rel="noopener noreferrer nofollow">Buka link bukti ↗</a>{% else %}—{% endif %}</dd></div>
+                        <div class="is-wide"><dt>Isi banding</dt><dd class="admin-long-text">{{ pending_appeal.isi_banding }}</dd></div>
+                    </dl>
                 {% else %}
-                    <form method="post" action="{% url 'partner_ui:partner-reactivate' partner.pk %}" data-confirm="Aktifkan kembali partner?" data-confirm-text="{{ partner.nama_usaha }} akan tampil lagi di katalog dan diberi tahu lewat email." data-confirm-label="Aktifkan kembali">
-                        {% csrf_token %}<button class="admin-primary-button" type="submit">Aktifkan kembali</button>
-                    </form>
+                    <p class="admin-empty-note">Partner belum mengajukan banding. Partner baru bisa diaktifkan kembali setelah mengajukan banding.</p>
                 {% endif %}
-            </div>
+                {% if past_appeals %}
+                    <h3 class="admin-subheading">Riwayat banding</h3>
+                    <ol class="admin-history-list">
+                        {% for appeal in past_appeals %}
+                            <li>
+                                <div><span class="admin-status-badge is-{% if appeal.status == 'diterima' %}verified{% else %}rejected{% endif %}">Banding {{ appeal.get_status_display|lower }}</span><time datetime="{{ appeal.created_at|date:'c' }}">{{ appeal.created_at|date:"d M Y" }}</time></div>
+                                <p class="admin-long-text">{{ appeal.isi_banding }}</p>
+                                {% if appeal.alasan_penolakan %}<p class="admin-long-text"><strong>Alasan ditolak:</strong> {{ appeal.alasan_penolakan }}</p>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ol>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        <section class="admin-detail-card" id="laporan" aria-labelledby="laporan-title">
+            <header class="admin-card-header">
+                <h2 id="laporan-title">Laporan pembeli</h2>
+                {% if new_report_count %}<span class="admin-flag is-report"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>{{ new_report_count }} laporan baru</span>{% endif %}
+            </header>
+            {% if report_recap %}
+                <ul class="admin-report-recap" aria-label="Rekap laporan baru per kategori">
+                    {% for row in report_recap %}<li><span>{{ row.label }}</span><strong>{{ row.jumlah }}</strong></li>{% endfor %}
+                </ul>
+            {% endif %}
+            {% if reports %}
+                <div class="admin-table-scroll">
+                    <table class="admin-data-table admin-report-table">
+                        <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Status</th></tr></thead>
+                        <tbody>
+                            {% for report in reports %}
+                                <tr>
+                                    <td>{{ report.created_at|date:"d M Y" }}</td>
+                                    <td>{{ report.get_kategori_display }}</td>
+                                    <td class="admin-long-text">{{ report.keterangan|default:"—" }}</td>
+                                    <td><span class="admin-status-badge is-{% if report.status == 'baru' %}pending{% elif report.status == 'ditindaklanjuti' %}verified{% else %}inactive{% endif %}">{{ report.get_status_display }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="admin-empty-note">Belum ada laporan dari pembeli.</p>
+            {% endif %}
+            {% if new_report_count %}
+                <footer class="admin-card-footer">
+                    <p>Laporan baru ikut ditandai ditindaklanjuti kalau partner ditangguhkan.</p>
+                    <form method="post" action="{% url 'partner_ui:partner-ignore-reports' partner.pk %}" data-confirm="Abaikan laporan baru?" data-confirm-text="{{ new_report_count }} laporan baru untuk {{ partner.nama_usaha }} akan ditandai diabaikan. Status partner tidak berubah." data-confirm-label="Abaikan laporan">
+                        {% csrf_token %}<button class="admin-secondary-button" type="submit">Abaikan laporan</button>
+                    </form>
+                </footer>
+            {% endif %}
+        </section>
+
+        <div class="admin-decision-bar">
+            {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
+                <p>Kelola status partner ini.</p>
+                <div class="admin-decision-actions">
+                    <button class="admin-danger-button" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
+                </div>
+            {% else %}
+                <p>{% if pending_appeal %}Tinjau banding, lalu aktifkan kembali atau tolak.{% else %}Partner bisa diaktifkan kembali setelah mengajukan banding.{% endif %}</p>
+                <div class="admin-decision-actions">
+                    <form method="post" action="{% url 'partner_ui:partner-resend-email' partner.pk %}" data-confirm="Kirim ulang email penangguhan?" data-confirm-text="Email berisi alasan penangguhan dan link banding akan dikirim lagi ke {{ partner.email_usaha }}." data-confirm-label="Kirim ulang">
+                        {% csrf_token %}<button class="admin-secondary-button" type="submit">Kirim ulang email</button>
+                    </form>
+                    {% if pending_appeal %}
+                        <button class="admin-danger-button" type="button" data-open-modal="#appeal-reject-modal">Tolak banding</button>
+                        <form method="post" action="{% url 'partner_ui:partner-reactivate' partner.pk %}" data-confirm="Aktifkan kembali partner?" data-confirm-text="Banding diterima. {{ partner.nama_usaha }} akan tampil lagi di katalog dan diberi tahu lewat email." data-confirm-label="Aktifkan kembali">
+                            {% csrf_token %}<button class="admin-primary-button" type="submit">Aktifkan kembali</button>
+                        </form>
+                    {% else %}
+                        <button class="admin-primary-button" type="button" disabled aria-describedby="aktifkan-catatan">Aktifkan kembali</button>
+                        <span class="admin-visually-hidden" id="aktifkan-catatan">Partner belum mengajukan banding.</span>
+                    {% endif %}
+                </div>
+            {% endif %}
         </div>
+        {% if pending_appeal %}
+            <dialog class="admin-action-dialog" id="appeal-reject-modal" data-open-on-load="{% if appeal_error %}true{% else %}false{% endif %}">
+                <form method="post" action="{% url 'partner_ui:appeal-reject' pending_appeal.pk %}">
+                    {% csrf_token %}
+                    <header><h2>Tolak banding?</h2><p>{{ partner.nama_usaha }} tetap ditangguhkan dan menerima alasan ini lewat email. Partner bisa mengajukan banding lagi.</p></header>
+                    <div class="admin-dialog-content">
+                        <label for="id_alasan_banding">Alasan penolakan banding <span aria-hidden="true">*</span></label>
+                        <textarea id="id_alasan_banding" name="alasan" rows="4" placeholder="Tuliskan alasan banding ditolak...">{{ appeal_reason }}</textarea>
+                        {% if appeal_error %}<p class="admin-field-error" role="alert">{{ appeal_error }}</p>{% endif %}
+                    </div>
+                    <footer><button class="admin-secondary-button" type="button" data-close-modal>Batal</button><button class="admin-danger-button" type="submit">Tolak banding</button></footer>
+                </form>
+            </dialog>
+        {% endif %}
         {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
             <dialog class="admin-action-dialog" id="suspend-modal">
                 <form method="post" action="{% url 'partner_ui:partner-suspend' partner.pk %}">

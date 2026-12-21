@@ -1,19 +1,22 @@
 """Test halaman admin M3 (T25, T26, T27) dengan login M1. M1 dan M5 selalu di-mock."""
 from unittest import mock
 
+from django.core import mail
 from django.test import Client, override_settings
 from django.urls import reverse
 
 from .authentication import MSG_FORBIDDEN, MSG_M1_UNAVAILABLE
 from .m1_client import M1RequestError, M1Unavailable
-from .models import Partner, PartnerAppeal, PartnerStatusLog
+from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 from .passwords import encrypt_password
 from .tests_admin import ALL_SLUGS, ME_ADMIN, ME_PARTNER, AdminApiTestBase
 
 ALASAN = "Pelanggaran kebijakan platform."
 
 
-class PartnerAdminUITestCase(AdminApiTestBase):
+class AdminUITestBase(AdminApiTestBase):
+    """Login admin, hak akses, dan pembuat data partner untuk test halaman admin."""
+
     def setUp(self):
         super().setUp()
         self.client = Client()
@@ -52,6 +55,8 @@ class PartnerAdminUITestCase(AdminApiTestBase):
         data.update(extra)
         return Partner.objects.create(**data)
 
+
+class PartnerAdminUITestCase(AdminUITestBase):
     def test_admin_pages_require_login(self):
         self.sign_out()
         url = reverse("partner_ui:admin-dashboard")
@@ -353,6 +358,126 @@ class PartnerAdminUITestCase(AdminApiTestBase):
             ("managed-partner-detail", self.verified.pk, "Aktifkan kembali"),
         ):
             Partner.objects.filter(pk=self.verified.pk).update(status="ditangguhkan")
+            PartnerAppeal.objects.get_or_create(partner=self.verified, isi_banding="Sudah diperbaiki.")
             page = self.client.get(reverse(f"partner_ui:{name}", args=[pk]))
             self.assertContains(page, 'id="confirm-modal"', count=1)
             self.assertContains(page, f'data-confirm-label="{label}"', count=1)
+
+
+class KelolaPartnerBandingLaporanTest(AdminUITestBase):
+    """T27: banding, laporan pembeli, dan kirim ulang email di Kelola Partner."""
+
+    def setUp(self):
+        super().setUp()
+        self.suspended = self.make_partner(
+            "tangguh", "Toko Tangguh", status=Partner.StatusPendaftaran.TERVERIFIKASI,
+        )
+        self.suspended.status = Partner.StatusPendaftaran.DITANGGUHKAN
+        self.suspended.alasan_penangguhan = ALASAN
+        self.suspended.save()  # membuat log penangguhan, dipakai link banding di email
+        self.detail_url = reverse("partner_ui:managed-partner-detail", args=[self.suspended.pk])
+
+    def lapor(self, partner, kategori="penipuan", status="baru", n=1):
+        for i in range(n):
+            PartnerReport.objects.create(
+                partner=partner, kategori=kategori, status=status,
+                device_hash=f"d{partner.pk}{kategori}{i}", ip_hash="ip",
+            )
+
+    def banding(self, **extra):
+        return PartnerAppeal.objects.create(
+            partner=self.suspended, isi_banding="Pesanan sudah kami kirim semua.", **extra,
+        )
+
+    def test_daftar_menampilkan_tanda_dan_bisa_diurutkan(self):
+        self.lapor(self.verified, n=2)
+        self.lapor(self.verified, status="diabaikan")
+        list_url = reverse("partner_ui:partner-management-list")
+        page = self.client.get(list_url).content.decode()
+        self.assertIn("2 laporan", page)
+        self.assertNotIn("Ada banding", page)
+        self.assertIn("Menunggu banding", page)  # ditangguhkan tanpa banding: tidak bisa diaktifkan
+        self.assertNotIn(reverse("partner_ui:partner-reactivate", args=[self.suspended.pk]), page)
+
+        self.banding()
+        page = self.client.get(list_url).content.decode()
+        self.assertIn("Ada banding", page)
+        self.assertIn(reverse("partner_ui:partner-reactivate", args=[self.suspended.pk]), page)
+
+        urut = self.client.get(list_url, {"urut": "laporan"})
+        self.assertEqual(urut.context["page_obj"][0].pk, self.verified.pk)
+
+    def test_detail_tanpa_banding_tombol_aktifkan_mati(self):
+        page = self.client.get(self.detail_url)
+        self.assertContains(page, "Partner belum mengajukan banding.")
+        self.assertContains(page, 'type="button" disabled aria-describedby="aktifkan-catatan"')
+        self.assertNotContains(page, "appeal-reject-modal")
+
+    def test_detail_menampilkan_banding_dan_rekap_laporan(self):
+        self.banding(link_bukti="https://contoh.test/bukti")
+        PartnerAppeal.objects.create(
+            partner=self.suspended, isi_banding="Banding pertama.", status="ditolak",
+            alasan_penolakan="Bukti kurang.",
+        )
+        self.lapor(self.suspended, n=2)
+        self.lapor(self.suspended, kategori="lainnya")
+        page = self.client.get(self.detail_url)
+        for text in ("Pesanan sudah kami kirim semua.", "https://contoh.test/bukti", "Riwayat banding",
+                     "Bukti kurang.", "3 laporan baru", "Penipuan", "Lainnya", "Tolak banding"):
+            self.assertContains(page, text)
+
+    def test_tolak_banding_wajib_alasan(self):
+        appeal = self.banding()
+        url = reverse("partner_ui:appeal-reject", args=[appeal.pk])
+        kosong = self.client.post(url, {"alasan": "  "})
+        self.assertEqual(kosong.status_code, 200)
+        self.assertContains(kosong, "Alasan penolakan banding wajib diisi.")
+        self.assertContains(kosong, 'id="appeal-reject-modal" data-open-on-load="true"')
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, "menunggu")
+
+        res = self.client.post(url, {"alasan": "Bukti pengiriman belum ada."})
+        self.assertRedirects(res, self.detail_url, fetch_redirect_response=False)
+        appeal.refresh_from_db()
+        self.suspended.refresh_from_db()
+        self.assertEqual((appeal.status, appeal.alasan_penolakan), ("ditolak", "Bukti pengiriman belum ada."))
+        self.assertEqual(self.suspended.status, "ditangguhkan")
+        self.assertEqual(mail.outbox[-1].to, [self.suspended.email_usaha])
+        self.assertContains(self.client.get(self.detail_url), "Banding ditolak.")
+
+    def test_abaikan_laporan_baru(self):
+        self.lapor(self.verified, n=2)
+        self.lapor(self.verified, status="ditindaklanjuti")
+        url = reverse("partner_ui:partner-ignore-reports", args=[self.verified.pk])
+        res = self.client.post(url)
+        detail = reverse("partner_ui:managed-partner-detail", args=[self.verified.pk])
+        self.assertRedirects(res, detail, fetch_redirect_response=False)
+        statuses = sorted(PartnerReport.objects.filter(partner=self.verified).values_list("status", flat=True))
+        self.assertEqual(statuses, ["diabaikan", "diabaikan", "ditindaklanjuti"])
+        self.assertContains(self.client.get(detail), "2 laporan diabaikan.")
+
+    def test_kirim_ulang_email_penangguhan(self):
+        res = self.client.post(reverse("partner_ui:partner-resend-email", args=[self.suspended.pk]))
+        self.assertRedirects(res, self.detail_url, fetch_redirect_response=False)
+        self.assertEqual(mail.outbox[-1].to, [self.suspended.email_usaha])
+        self.assertIn("/banding/?token=", mail.outbox[-1].body)
+        self.assertContains(self.client.get(self.detail_url), "Email penangguhan dikirim ulang.")
+
+        res = self.client.post(reverse("partner_ui:partner-resend-email", args=[self.verified.pk]))
+        detail = reverse("partner_ui:managed-partner-detail", args=[self.verified.pk])
+        self.assertContains(self.client.get(detail), "Status partner tidak sesuai untuk aksi ini.")
+
+    def test_aksi_baru_butuh_hak_akses(self):
+        appeal = self.banding()
+        cases = (
+            ("appeal-reject", appeal.pk, "partner.partnership.manage"),
+            ("partner-ignore-reports", self.verified.pk, "partner.partnership.manage"),
+            ("partner-resend-email", self.suspended.pk, "partner.vendor.suspend"),
+        )
+        for name, pk, slug in cases:
+            with self.subTest(name):
+                self.set_slugs(*[item for item in ALL_SLUGS if item != slug])
+                res = self.client.post(reverse(f"partner_ui:{name}", args=[pk]), {"alasan": ALASAN})
+                self.assertContains(res, MSG_FORBIDDEN, status_code=403)
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, "menunggu")

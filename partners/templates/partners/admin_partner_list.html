@@ -94,6 +94,13 @@
                     <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Ditangguhkan</option>
                 </select>
             </label>
+            <label class="admin-filter-field">
+                <span class="admin-visually-hidden">Urutkan</span>
+                <select name="urut">
+                    <option value="" {% if not sort %}selected{% endif %}>Terbaru</option>
+                    <option value="laporan" {% if sort == 'laporan' %}selected{% endif %}>Laporan baru terbanyak</option>
+                </select>
+            </label>
             <button class="admin-filter-submit" type="submit">Filter</button>
         </form>
     {% endif %}
@@ -123,17 +130,27 @@
                                 <td>#{{ partner.pk }}</td>
                                 <td><strong>{{ partner.nama_usaha }}</strong></td>
                                 <td>{{ partner.get_kategori_usaha_display }}</td>
-                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>{% if partner.admin_waiting_m1 %}<small class="admin-waiting-m1">Menunggu akun M1</small>{% endif %}</td>
+                                <td>
+                                    <span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>{% if partner.admin_waiting_m1 %}<small class="admin-waiting-m1">Menunggu akun M1</small>{% endif %}
+                                    {% if partner.banding_menunggu or partner.laporan_baru %}
+                                        <span class="admin-row-flags">
+                                            {% if partner.banding_menunggu %}<a class="admin-flag is-appeal" href="{% url 'partner_ui:managed-partner-detail' partner.pk %}#banding">Ada banding</a>{% endif %}
+                                            {% if partner.laporan_baru %}<a class="admin-flag is-report" href="{% url 'partner_ui:managed-partner-detail' partner.pk %}#laporan" title="{{ partner.laporan_baru }} laporan baru dari pembeli"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>{{ partner.laporan_baru }} laporan</a>{% endif %}
+                                        </span>
+                                    {% endif %}
+                                </td>
                                 <td><a class="admin-table-link" href="{% url 'partner_ui:managed-partner-detail' partner.pk %}">Detail</a></td>
                                 <td>
                                     <div class="admin-row-actions">
                                         {% if partner.status == 'terverifikasi' or partner.status == 'approve' or partner.status == 'active' %}
                                             <button class="admin-text-button is-danger" type="button" data-open-modal="#suspend-modal" data-action-url="{% url 'partner_ui:partner-suspend' partner.pk %}" data-partner-name="{{ partner.nama_usaha }}">Tangguhkan</button>
-                                        {% else %}
+                                        {% elif partner.banding_menunggu %}
                                             <form method="post" action="{% url 'partner_ui:partner-reactivate' partner.pk %}" data-confirm="Aktifkan kembali partner?" data-confirm-text="{{ partner.nama_usaha }} akan tampil lagi di katalog dan diberi tahu lewat email." data-confirm-label="Aktifkan kembali">
                                                 {% csrf_token %}
                                                 <button class="admin-text-button" type="submit">Aktifkan kembali</button>
                                             </form>
+                                        {% else %}
+                                            <span class="admin-text-muted" title="Partner bisa diaktifkan kembali setelah mengajukan banding.">Menunggu banding</span>
                                         {% endif %}
                                     </div>
                                 </td>
@@ -158,9 +175,9 @@
             </span>
             {% if page_obj.has_other_pages %}
                 <nav class="admin-pagination" aria-label="Halaman daftar partner">
-                    {% if page_obj.has_previous %}<a aria-label="Halaman sebelumnya" href="?page={{ page_obj.previous_page_number }}&amp;status={{ status_filter }}&amp;q={{ query|urlencode }}&amp;category={{ category_filter|urlencode }}&amp;partner_id={{ partner_id|urlencode }}">‹</a>{% else %}<span aria-disabled="true">‹</span>{% endif %}
+                    {% if page_obj.has_previous %}<a aria-label="Halaman sebelumnya" href="?page={{ page_obj.previous_page_number }}&amp;status={{ status_filter }}&amp;urut={{ sort|urlencode }}&amp;q={{ query|urlencode }}&amp;category={{ category_filter|urlencode }}&amp;partner_id={{ partner_id|urlencode }}">‹</a>{% else %}<span aria-disabled="true">‹</span>{% endif %}
                     <strong>{{ page_obj.number }}</strong>
-                    {% if page_obj.has_next %}<a aria-label="Halaman berikutnya" href="?page={{ page_obj.next_page_number }}&amp;status={{ status_filter }}&amp;q={{ query|urlencode }}&amp;category={{ category_filter|urlencode }}&amp;partner_id={{ partner_id|urlencode }}">›</a>{% else %}<span aria-disabled="true">›</span>{% endif %}
+                    {% if page_obj.has_next %}<a aria-label="Halaman berikutnya" href="?page={{ page_obj.next_page_number }}&amp;status={{ status_filter }}&amp;urut={{ sort|urlencode }}&amp;q={{ query|urlencode }}&amp;category={{ category_filter|urlencode }}&amp;partner_id={{ partner_id|urlencode }}">›</a>{% else %}<span aria-disabled="true">›</span>{% endif %}
                 </nav>
             {% endif %}
         </footer>

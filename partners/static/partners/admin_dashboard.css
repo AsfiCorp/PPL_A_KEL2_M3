@@ -1546,6 +1546,146 @@ body.admin-shell {
     white-space: pre-wrap;
 }
 
+/* Banding dan laporan pembeli di Kelola Partner (T27). */
+.admin-row-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+}
+
+.admin-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    padding: 2px var(--space-2);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.admin-flag.is-appeal {
+    background: var(--info-bg);
+    color: var(--info-fg);
+}
+
+.admin-flag.is-report {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+}
+
+a.admin-flag:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.admin-text-muted {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.admin-empty-note {
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.admin-long-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.admin-detail-grid .is-span-2 {
+    grid-column: span 2;
+}
+
+.admin-subheading {
+    margin: var(--space-5) 0 var(--space-3);
+    font-size: 0.9375rem;
+}
+
+.admin-history-list {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-history-list li {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3) var(--space-4);
+}
+
+.admin-history-list li > div {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.admin-history-list time {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
+.admin-history-list p {
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.admin-report-recap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+}
+
+.admin-report-recap li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-2);
+    padding: var(--space-1) var(--space-3);
+    font-size: 0.8125rem;
+}
+
+.admin-report-recap strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+    border-top: 1px solid var(--line);
+    padding-top: var(--space-4);
+}
+
+.admin-card-footer p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.admin-card-footer form {
+    margin: 0;
+}
+
+.admin-primary-button:disabled,
+.admin-danger-button:disabled {
+    cursor: not-allowed;
+    opacity: .45;
+}
+
 .admin-decision-bar {
     display: flex;
     align-items: center;
@@ -1992,8 +2132,14 @@ textarea.admin-form-control {
     }
 
     .admin-detail-grid .is-wide,
+    .admin-detail-grid .is-span-2,
     .admin-form-field.is-wide {
         grid-column: auto;
+    }
+
+    .admin-card-footer {
+        align-items: stretch;
+        flex-direction: column;
     }
 
     .admin-detail-card,

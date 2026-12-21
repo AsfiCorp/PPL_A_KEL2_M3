@@ -25,4 +25,7 @@ urlpatterns = [
     path('kelola-partner/<int:pk>/', admin_ui.managed_partner_detail, name='managed-partner-detail'),
     path('kelola-partner/<int:pk>/tangguhkan/', admin_ui.suspend_partner, name='partner-suspend'),
     path('kelola-partner/<int:pk>/aktifkan/', admin_ui.reactivate_partner, name='partner-reactivate'),
+    path('kelola-partner/<int:pk>/kirim-ulang-email/', admin_ui.resend_suspension_email, name='partner-resend-email'),
+    path('kelola-partner/<int:pk>/abaikan-laporan/', admin_ui.ignore_reports, name='partner-ignore-reports'),
+    path('kelola-partner/banding/<int:pk>/tolak/', admin_ui.reject_appeal, name='appeal-reject'),
 ]

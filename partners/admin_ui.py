@@ -5,23 +5,26 @@ Aksi setujui, tolak, tangguhkan, dan aktifkan menjalankan view API yang sama
 """
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .admin_api import (
+    AdminAppealRejectView,
     AdminPartnerActivateView,
     AdminPartnerApproveView,
+    AdminPartnerEmailView,
     AdminPartnerM1AccountView,
+    AdminPartnerReportRejectView,
     AdminPartnerRejectView,
     AdminPartnerSuspendView,
     _file_url,
 )
 from .admin_auth import SESSION_TOKEN, admin_page, error_page, session_expired
 from .authentication import PERM_VENDOR_VIEW
-from .models import Partner, PartnerStatusLog
+from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 
 
 STATUS_FILTERS = {
@@ -41,6 +44,7 @@ STATUS_LABELS = {
     "suspend": ("Ditangguhkan", "inactive"),
 }
 MSG_EMAIL_GAGAL = "Status partner sudah berubah, tetapi email ke partner gagal dikirim."
+MSG_EMAIL_BANDING_GAGAL = "Banding sudah ditolak, tetapi email ke partner gagal dikirim."
 
 
 def _status_meta(partner):
@@ -90,7 +94,7 @@ def _admin_context(request, **context):
     }
 
 
-def _run_action(api_view, request, pk, done_url):
+def _run_action(api_view, request, pk, done_url, email_warning=MSG_EMAIL_GAGAL):
     """Jalankan aksi lewat view API. Kembalikan (respons halaman, pesan error isian)."""
     request.META["HTTP_AUTHORIZATION"] = f"Bearer {request.session[SESSION_TOKEN]}"
     django_user = request.user
@@ -103,7 +107,7 @@ def _run_action(api_view, request, pk, done_url):
         if m1_account and not m1_account["created"]:
             messages.warning(request, m1_account["message"])
         if body.get("email_terkirim") is False:
-            messages.warning(request, MSG_EMAIL_GAGAL)
+            messages.warning(request, email_warning)
         return redirect(done_url), None
     message = body["error"]["message"]
     if status == 422:
@@ -159,7 +163,22 @@ def _render_partner_list(request, mode, extra_context=None):
         else:
             base_queryset = base_queryset.none()
 
-    paginator = Paginator(base_queryset.order_by("-created_at", "-id"), 10)
+    ordering = ("-created_at", "-id")
+    sort = request.GET.get("urut", "")
+    if mode == "management":
+        # Tanda banding dan jumlah laporan baru di setiap baris (T27).
+        base_queryset = base_queryset.annotate(
+            banding_menunggu=Exists(PartnerAppeal.objects.filter(
+                partner=OuterRef("pk"), status=PartnerAppeal.Status.MENUNGGU,
+            )),
+            laporan_baru=Count("reports", filter=Q(reports__status=PartnerReport.Status.BARU)),
+        )
+        if sort == "laporan":
+            ordering = ("-laporan_baru", *ordering)
+        else:
+            sort = ""
+
+    paginator = Paginator(base_queryset.order_by(*ordering), 10)
     page_obj = paginator.get_page(request.GET.get("page"))
     for partner in page_obj.object_list:
         _status_meta(partner)
@@ -174,6 +193,7 @@ def _render_partner_list(request, mode, extra_context=None):
         status_filter=status_filter,
         category_filter=category_filter,
         partner_id=partner_id,
+        sort=sort,
         categories=Partner.KategoriUsaha.choices,
         total_partners=Partner.objects.count(),
         pending_count=Partner.objects.filter(status__in=STATUS_FILTERS["pending"]).count(),
@@ -255,13 +275,24 @@ def partner_verification_detail(request, pk):
     )
 
 
-@admin_page(PERM_VENDOR_VIEW)
-def managed_partner_detail(request, pk):
-    partner = get_object_or_404(
+def _managed_partner(pk):
+    return get_object_or_404(
         Partner,
         pk=pk,
         status__in=(*STATUS_FILTERS["verified"], *STATUS_FILTERS["inactive"]),
     )
+
+
+def _render_managed_detail(request, partner, **extra):
+    """Detail Kelola Partner: data partner, banding, dan laporan pembeli (T27)."""
+    appeals = list(partner.appeals.order_by("-created_at", "-id"))
+    pending_appeal = next((a for a in appeals if a.status == PartnerAppeal.Status.MENUNGGU), None)
+    kategori = dict(PartnerReport.Kategori.choices)
+    new_reports = partner.reports.filter(status=PartnerReport.Status.BARU)
+    report_recap = [
+        {"label": kategori.get(row["kategori"], row["kategori"]), "jumlah": row["jumlah"]}
+        for row in new_reports.values("kategori").annotate(jumlah=Count("id")).order_by("-jumlah", "kategori")
+    ]
     return render(
         request,
         "partners/admin_partner_detail.html",
@@ -270,9 +301,20 @@ def managed_partner_detail(request, pk):
             page_title="Informasi partner",
             active_menu="manage",
             mode="management",
+            pending_appeal=pending_appeal,
+            past_appeals=[a for a in appeals if a is not pending_appeal],
+            new_report_count=sum(row["jumlah"] for row in report_recap),
+            report_recap=report_recap,
+            reports=partner.reports.order_by("-created_at", "-id")[:20],
             **_partner_detail_context(partner),
+            **extra,
         ),
     )
+
+
+@admin_page(PERM_VENDOR_VIEW)
+def managed_partner_detail(request, pk):
+    return _render_managed_detail(request, _managed_partner(pk))
 
 
 @admin_page()
@@ -335,3 +377,38 @@ def suspend_partner(request, pk):
 def reactivate_partner(request, pk):
     page, _ = _run_action(AdminPartnerActivateView, request, pk, "partner_ui:partner-management-list")
     return page
+
+
+@admin_page()
+@require_POST
+def resend_suspension_email(request, pk):
+    """Kirim Ulang Email penangguhan dengan link banding yang sama (T27)."""
+    detail_url = reverse("partner_ui:managed-partner-detail", args=[pk])
+    page, _ = _run_action(AdminPartnerEmailView, request, pk, detail_url)
+    return page
+
+
+@admin_page()
+@require_POST
+def ignore_reports(request, pk):
+    """Abaikan semua laporan pembeli yang masih baru (T27)."""
+    detail_url = reverse("partner_ui:managed-partner-detail", args=[pk])
+    page, _ = _run_action(AdminPartnerReportRejectView, request, pk, detail_url)
+    return page
+
+
+@admin_page()
+@require_POST
+def reject_appeal(request, pk):
+    """Tolak banding dengan alasan wajib. `pk` adalah id banding (T27)."""
+    appeal = get_object_or_404(PartnerAppeal.objects.select_related("partner"), pk=pk)
+    detail_url = reverse("partner_ui:managed-partner-detail", args=[appeal.partner_id])
+    page, error = _run_action(
+        AdminAppealRejectView, request, pk, detail_url, email_warning=MSG_EMAIL_BANDING_GAGAL,
+    )
+    if page is not None:
+        return page
+    return _render_managed_detail(
+        request, _managed_partner(appeal.partner_id),
+        appeal_error=error, appeal_reason=request.POST.get("alasan", ""),
+    )
