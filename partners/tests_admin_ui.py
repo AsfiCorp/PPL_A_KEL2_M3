@@ -230,8 +230,9 @@ class PartnerAdminUITestCase(AdminUITestBase):
         detail_url = reverse("partner_ui:partner-verification-detail", args=[self.verified.pk])
         retry_url = reverse("partner_ui:partner-m1-account", args=[self.verified.pk])
         self.assertContains(self.client.get(detail_url), "Coba Lagi")
-        self.assertContains(
-            self.client.get(reverse("partner_ui:partner-verification-list")), "Menunggu akun M1"
+        # Label hanya di banner detail; tabel daftar mengikuti desain T19.
+        self.assertNotContains(
+            self.client.get(reverse("partner_ui:partner-management-list")), "Menunggu akun M1"
         )
         self.assertNotContains(
             self.client.get(reverse("partner_ui:partner-verification-detail", args=[self.pending.pk])),

@@ -123,7 +123,7 @@
                                 <td>{{ partner.get_kategori_usaha_display }}</td>
                                 <td>{{ partner.admin_contact_name }}</td>
                                 <td>{{ partner.created_at|date:"d M Y" }}</td>
-                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>{% if partner.admin_waiting_m1 %}<small class="admin-waiting-m1">Menunggu akun M1</small>{% endif %}</td>
+                                <td><span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span></td>
                                 <td><a class="admin-table-link" href="{% url 'partner_ui:partner-verification-detail' partner.pk %}">{% if partner.status == 'pending' %}Pratinjau &amp; verifikasi{% else %}Detail{% endif %}</a></td>
                             {% else %}
                                 <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
@@ -131,7 +131,7 @@
                                 <td><strong>{{ partner.nama_usaha }}</strong></td>
                                 <td>{{ partner.get_kategori_usaha_display }}</td>
                                 <td>
-                                    <span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>{% if partner.admin_waiting_m1 %}<small class="admin-waiting-m1">Menunggu akun M1</small>{% endif %}
+                                    <span class="admin-status-badge is-{{ partner.admin_status_class }}">{{ partner.admin_status_label }}</span>
                                     {% if partner.banding_menunggu or partner.laporan_baru %}
                                         <span class="admin-row-flags">
                                             {% if partner.banding_menunggu %}<a class="admin-flag is-appeal" href="{% url 'partner_ui:managed-partner-detail' partner.pk %}#banding">Ada banding</a>{% endif %}

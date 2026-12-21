@@ -4,7 +4,7 @@
     --surface: #FBFCFE;
     --surface-2: #EDF1F7;
     --line: #D3DAE6;
-    --line-strong: #7B89A2;
+    --line-strong: #CBD5E1;
     --text: #0F172A;
     --text-muted: #4B5870;
     --primary: #1F3F7A;
@@ -53,7 +53,7 @@
         --surface: #131B29;
         --surface-2: #1D2947;
         --line: #2B3956;
-        --line-strong: #6B7A96;
+        --line-strong: #3A4A68;
         --text: #E6EBF4;
         --text-muted: #9FACC4;
         --primary: #8FB1F5;
@@ -1231,13 +1231,6 @@ body.admin-shell {
 }
 
 .admin-data-table td:first-child small {
-    margin-top: var(--space-1);
-    color: var(--text-muted);
-    font-size: 0.75rem;
-}
-
-.admin-waiting-m1 {
-    display: block;
     margin-top: var(--space-1);
     color: var(--text-muted);
     font-size: 0.75rem;
