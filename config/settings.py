@@ -68,6 +68,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # CORS untuk API M3 yang dipanggil dari browser modul lain (M4)
+    'partners.cors.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # Error di /api/ selalu JSON (404 alamat tidak ada, 500 tanpa traceback)
     'partners.middleware.ApiErrorMiddleware',
@@ -79,6 +81,15 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'config.urls'
+
+# Origin browser yang boleh memanggil /api/m3/v1/ (pisahkan dengan koma).
+CORS_ALLOWED_ORIGINS = [
+    origin.strip().rstrip('/')
+    for origin in os.environ.get(
+        'M3_CORS_ALLOWED_ORIGINS', 'https://araya-business-hub-m4.vercel.app'
+    ).split(',')
+    if origin.strip()
+]
 
 # Semua error DRF memakai amplop {success: false, error: {code, message}}
 REST_FRAMEWORK = {
