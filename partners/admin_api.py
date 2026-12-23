@@ -41,6 +41,7 @@ from .authentication import (
     M3AdminAPIView,
     success,
 )
+from . import m2_client
 from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 from .passwords import PasswordDecryptError, decrypt_password
 from .suspension import appeal_url, current_suspension_log
@@ -119,6 +120,7 @@ def serialize_admin_partner(p):
     return {
         "id": p.id,
         "unit_usaha_id": p.unit_usaha_id,
+        "unit_usaha_nama": m2_client.unit_usaha_name(p.unit_usaha_id),
         "m1_user_id": p.m1_user_id,
         "nama_usaha": p.nama_usaha,
         "kategori_usaha": p.kategori_usaha,
