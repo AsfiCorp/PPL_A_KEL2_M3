@@ -6,6 +6,7 @@ from unittest import mock
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from . import m2_client
@@ -145,3 +146,28 @@ class UnitUsahaAdminTest(M2TestBase):
             with self.assertRaises(m2_client.M2Unavailable):
                 m2_client.list_unit_usaha()
         self.urlopen.assert_not_called()
+
+
+class UnitUsahaFormTest(M2TestBase):
+    """Pilihan unit usaha di form pendaftaran (K-02)."""
+
+    def test_form_menampilkan_unit_aktif(self):
+        html = self.client.get(reverse("partner_ui:partner-registration")).content.decode()
+        self.assertIn('name="unit_usaha_id"', html)
+        self.assertIn('<option value="2" >Kedai Kopi Senja</option>', html)
+        self.assertIn("Warung Nasi Berkah", html)
+        self.assertNotIn("Toko Tutup", html)
+
+    def test_m2_mati_pilihan_dinonaktifkan_tanpa_name(self):
+        self.m2_down()
+        html = self.client.get(reverse("partner_ui:partner-registration")).content.decode()
+        self.assertIn("Data unit usaha sedang tidak tersedia", html)
+        self.assertNotIn('name="unit_usaha_id"', html)
+
+    def test_cek_langkah_unit_kosong_tidak_error(self):
+        res = self.client.post(reverse("partner_ui:check-step"), {"unit_usaha_id": ""})
+        self.assertNotIn("unit_usaha_id", res.json()["errors"])
+
+    def test_cek_langkah_unit_tidak_aktif_ditolak(self):
+        res = self.client.post(reverse("partner_ui:check-step"), {"unit_usaha_id": "3"})
+        self.assertEqual(res.json()["errors"]["unit_usaha_id"], "Unit usaha tidak ditemukan atau tidak aktif.")
