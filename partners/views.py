@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from . import m2_client
 from .forms import PartnerRegistrationForm
 from .models import Partner
 from .public_api import (
@@ -22,6 +23,23 @@ from .public_api import (
 )
 from .serializers import PartnerRegistrationSerializer
 from .validators import email_format_message
+
+
+def _registration_context(request, form, **extra):
+    """Konteks halaman pendaftaran, termasuk pilihan unit usaha dari M2 (K-02)."""
+    try:
+        units = m2_client.list_unit_usaha()
+        available = True
+    except m2_client.M2Unavailable:
+        units, available = [], False
+    return {
+        'active_page': 'my_store',
+        'form': form,
+        'unit_usaha_options': units,
+        'unit_usaha_available': available,
+        'selected_unit_usaha': request.POST.get('unit_usaha_id', ''),
+        **extra,
+    }
 
 
 def home(request):
@@ -48,14 +66,7 @@ def my_store(request):
         )
 
     form = PartnerRegistrationForm()
-    return render(
-        request,
-        'partners/register_partner.html',
-        {
-            'active_page': 'my_store',
-            'form': form,
-        },
-    )
+    return render(request, 'partners/register_partner.html', _registration_context(request, form))
 
 
 @never_cache
@@ -86,11 +97,7 @@ def register_partner(request):
             return render(
                 request,
                 'partners/register_partner.html',
-                {
-                    'active_page': 'my_store',
-                    'form': form,
-                    'registration_errors': serializer.errors,
-                },
+                _registration_context(request, form, registration_errors=serializer.errors),
             )
 
         form = PartnerRegistrationForm(request.POST, request.FILES)
@@ -105,17 +112,13 @@ def register_partner(request):
     else:
         form = PartnerRegistrationForm()
 
-    return render(
-        request,
-        'partners/register_partner.html',
-        {'active_page': 'my_store', 'form': form},
-    )
+    return render(request, 'partners/register_partner.html', _registration_context(request, form))
 
 
 # Isian teks yang dicek saat klik Lanjutkan. Berkas dicek di browser.
 STEP_CHECK_FIELDS = (
     'account_email', 'password', 'confirm_password',
-    'nama_usaha', 'kategori_usaha', 'deskripsi_usaha', 'alamat_usaha',
+    'nama_usaha', 'kategori_usaha', 'unit_usaha_id', 'deskripsi_usaha', 'alamat_usaha',
     'nomor_telepon_usaha', 'email_usaha',
     'nama_lengkap', 'nik', 'tempat_lahir', 'tanggal_lahir',
 )
@@ -132,6 +135,8 @@ def check_step(request):
     Tidak ada data yang disimpan.
     """
     data = {name: request.POST[name] for name in STEP_CHECK_FIELDS if name in request.POST}
+    if not data.get('unit_usaha_id'):
+        data.pop('unit_usaha_id', None)  # unit usaha opsional
     serializer = PartnerRegistrationSerializer(data=data, partial=True, context={'request': request})
     serializer.is_valid()
     return JsonResponse({'errors': {name: str(errors[0]) for name, errors in serializer.errors.items()}})

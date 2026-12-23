@@ -113,6 +113,22 @@
                     <div class="field-errors" data-field-errors="kategori_usaha"></div>
                 </div>
                 <div class="form-field form-field-wide">
+                    <label for="id_unit_usaha_id">Unit Usaha <span class="optional-note">(opsional)</span></label>
+                    {% if unit_usaha_available %}
+                    <select class="form-control" id="id_unit_usaha_id" name="unit_usaha_id">
+                        <option value="">Pilih Unit Usaha</option>
+                        {% for unit in unit_usaha_options %}
+                        <option value="{{ unit.id }}" {% if unit.id|stringformat:'s' == selected_unit_usaha %}selected{% endif %}>{{ unit.nama }}</option>
+                        {% endfor %}
+                    </select>
+                    {% else %}
+                    <select class="form-control" id="id_unit_usaha_id" disabled>
+                        <option>Data unit usaha sedang tidak tersedia</option>
+                    </select>
+                    {% endif %}
+                    <div class="field-errors" data-field-errors="unit_usaha_id"></div>
+                </div>
+                <div class="form-field form-field-wide">
                     <label for="id_deskripsi_usaha">Deskripsi Usaha <span class="required-mark" aria-label="wajib diisi">*</span></label>
                     <textarea class="form-control" id="id_deskripsi_usaha" name="deskripsi_usaha" placeholder="Ceritakan usaha Anda" required>{{ form.deskripsi_usaha.value|default:'' }}</textarea>
                     <div class="field-errors" data-field-errors="deskripsi_usaha"></div>
