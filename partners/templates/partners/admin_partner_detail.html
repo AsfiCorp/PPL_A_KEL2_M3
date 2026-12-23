@@ -37,10 +37,11 @@
         <dl class="admin-detail-grid">
             <div><dt>Nama usaha</dt><dd>{{ partner.nama_usaha }}</dd></div>
             <div><dt>Kategori usaha</dt><dd>{{ partner.get_kategori_usaha_display }}</dd></div>
+            <div><dt>Unit usaha</dt><dd>{% if unit_usaha_nama %}{{ unit_usaha_nama }}{% elif partner.unit_usaha_id %}ID {{ partner.unit_usaha_id }}{% else %}—{% endif %}</dd></div>
             <div><dt>Email usaha</dt><dd>{{ partner.email_usaha }}</dd></div>
             <div><dt>Email akun</dt><dd>{{ account_email }}</dd></div>
             <div><dt>Nomor telepon usaha</dt><dd>{{ partner.nomor_telepon_usaha }}</dd></div>
-            <div><dt>Alamat usaha</dt><dd>{{ partner.alamat_usaha }}</dd></div>
+            <div class="is-wide"><dt>Alamat usaha</dt><dd>{{ partner.alamat_usaha }}</dd></div>
             <div class="is-wide"><dt>Deskripsi usaha</dt><dd>{{ partner.deskripsi_usaha|linebreaksbr }}</dd></div>
         </dl>
         {% if profile_url %}

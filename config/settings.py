@@ -233,6 +233,10 @@ M5_BASE_URL = os.environ.get('M5_BASE_URL', 'https://servicem5be.vercel.app')
 # Kunci khusus event ke M5, dibuat M3 dan diberikan ke M5. Jangan di-commit.
 # Kosong = memakai M3_SERVICE_KEY sebagai cadangan.
 M3_EVENT_SERVICE_KEY = os.environ.get('M3_EVENT_SERVICE_KEY', '')
+# Unit usaha dari Modul 2 (K-02): GET {M2_BASE_URL}/api/v1/unit-usaha, publik tanpa token.
+M2_BASE_URL = os.environ.get('M2_BASE_URL', 'https://pplmodul2-production.up.railway.app')
+if 'test' in sys.argv:
+    M2_BASE_URL = ''  # test tidak boleh memanggil M2 sungguhan; test K-02 memakai mock
 # Pelindung endpoint pengiriman ulang event (/api/m3/v1/internal/events/retry). Jangan di-commit.
 CRON_SECRET = os.environ.get('CRON_SECRET', '')
 # Kunci Fernet untuk password_encrypted (T22). Wajib diisi di Vercel, jangan di-commit.

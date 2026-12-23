@@ -409,6 +409,7 @@
                 business: [
                     ['Nama Usaha', 'nama_usaha'],
                     ['Kategori', 'kategori_usaha', true],
+                    ['Unit Usaha', 'unit_usaha_id', true],
                     ['Nomor Telepon Usaha', 'nomor_telepon_usaha'],
                     ['Email Usaha', 'email_usaha'],
                     ['Alamat Usaha', 'alamat_usaha'],

@@ -24,6 +24,7 @@ from .admin_api import (
 )
 from .admin_auth import SESSION_TOKEN, admin_page, error_page, session_expired
 from .authentication import PERM_VENDOR_VIEW
+from . import m2_client
 from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 
 
@@ -76,6 +77,7 @@ def _partner_detail_context(partner, **extra):
     return {
         "partner": _status_meta(partner),
         "account_email": partner.email_login,
+        "unit_usaha_nama": m2_client.unit_usaha_name(partner.unit_usaha_id),
         "full_nik": _full_nik(partner),
         "masked_nik": _masked_nik(partner),
         "profile_url": _file_url(partner.profil_usaha),

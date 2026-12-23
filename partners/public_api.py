@@ -5,6 +5,8 @@
   Inggris. NIK, tanggal lahir, dan berkas KTP/selfie tidak pernah dikirim.
 - `GET /api/m3/v1/registrations?email=`: cek status pendaftaran memakai email
   usaha (M3-US3), dipakai juga untuk cek email sudah terdaftar (T39).
+- `GET /api/m3/v1/unit-usaha`: daftar unit usaha aktif dari M2 (K-02), untuk
+  pilihan unit usaha di form pendaftaran.
 """
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
@@ -14,6 +16,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import m2_client
 from .models import Partner
 
 # Nilai status lama dari Sprint 1 masih ada di database sampai migrasi T18.
@@ -33,6 +36,7 @@ MSG_PARTNER_NOT_FOUND = "Data partner tidak ditemukan."
 MSG_REGISTRATION_NOT_FOUND = "Data pendaftaran tidak ditemukan."
 MSG_EMAIL_REQUIRED = "Email Usaha wajib diisi."
 MSG_EMAIL_INVALID = "Format email tidak valid."
+MSG_M2_UNAVAILABLE = "Data unit usaha sedang tidak dapat diambil. Coba lagi beberapa saat."
 
 
 def normalize_status(value):
@@ -215,3 +219,14 @@ class RegistrationStatusView(APIView):
         if partner is None:
             return error_response(status.HTTP_404_NOT_FOUND, "NOT_FOUND", MSG_REGISTRATION_NOT_FOUND)
         return Response({"success": True, "data": RegistrationStatusSerializer(partner).data})
+
+
+class UnitUsahaListView(APIView):
+    """K-02: daftar unit usaha aktif dari M2, untuk form pendaftaran."""
+
+    def get(self, request):
+        try:
+            units = m2_client.list_unit_usaha()
+        except m2_client.M2Unavailable:
+            return error_response(status.HTTP_503_SERVICE_UNAVAILABLE, "M2_UNAVAILABLE", MSG_M2_UNAVAILABLE)
+        return Response({"success": True, "data": units, "meta": {"total": len(units)}})

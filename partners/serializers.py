@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework import serializers
 
+from . import m2_client
 from .models import Partner
 from .passwords import encrypt_password, password_rule_error
 from .validators import (
@@ -259,6 +260,22 @@ class PartnerRegistrationSerializer(serializers.ModelSerializer):
 
     def validate_tanggal_lahir(self, value):
         return validate_usia_minimal(value)
+
+    def validate_unit_usaha_id(self, value):
+        """K-02: unit usaha harus ada dan aktif di M2. Boleh kosong.
+
+        Kalau M2 tidak bisa dihubungi, nilai tetap diterima supaya pendaftaran
+        tidak terhenti karena modul lain.
+        """
+        if value is None:
+            return value
+        try:
+            unit = m2_client.get_unit_usaha(value)
+        except m2_client.M2Unavailable:
+            return value
+        if unit is None:
+            raise serializers.ValidationError('Unit usaha tidak ditemukan atau tidak aktif.')
+        return value
 
     def validate(self, attrs):
         if attrs.get('complete_registration'):

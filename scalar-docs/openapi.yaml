@@ -66,6 +66,8 @@ tags:
       Script membaca token login dari `auth_session`, yang hanya ada di domain portal M1. Jadi halaman M4 dan script ini dibuka lewat portal (`/m4/...` dan `/m3/static/...`). Sebelum portal aktif, script tidak menemukan token dan berhenti, sehingga halaman M4 tampil normal.
   - name: "[SPRINT 2] Ringkasan Dashboard (K-03)"
     description: Jumlah partner per status untuk dashboard M2. Hanya angka, tanpa data pribadi.
+  - name: "[SPRINT 2] Unit Usaha dari M2 (K-02)"
+    description: Daftar unit usaha aktif yang diambil M3 dari Modul 2, untuk pilihan unit usaha di form pendaftaran.
 
 security:
   - bearerAuth: []
@@ -419,6 +421,10 @@ components:
         unit_usaha_id:
           type: [integer, "null"]
           example: 1
+        unit_usaha_nama:
+          type: [string, "null"]
+          description: Nama unit usaha dari M2 (K-02). `null` kalau `unit_usaha_id` kosong, tidak dikenal M2, atau M2 sedang tidak bisa dihubungi.
+          example: Warung Nasi Berkah
         m1_user_id:
           type: [integer, "null"]
           description: ID akun partner di M1. `null` berarti akun M1 belum dibuat (ditampilkan "menunggu akun M1").
@@ -750,7 +756,9 @@ paths:
                   example: Produk
                 unit_usaha_id:
                   type: integer
-                  description: ID unit usaha dari M2.
+                  description: |
+                    ID unit usaha dari M2 (K-02), opsional. Pilihannya dari `GET /unit-usaha`.
+                    Kalau unit tidak ada atau tidak aktif di M2, pendaftaran ditolak 422 dengan pesan "Unit usaha tidak ditemukan atau tidak aktif.". Kalau M2 sedang tidak bisa dihubungi, nilai tetap diterima.
                   example: 1
                 deskripsi_usaha:
                   type: string
@@ -983,6 +991,65 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /unit-usaha:
+    get:
+      tags: ["[SPRINT 2] Unit Usaha dari M2 (K-02)"]
+      summary: Daftar unit usaha aktif dari M2 (K-02)
+      description: |
+        M3 mengambil data dari `GET {M2_BASE_URL}/api/v1/unit-usaha` milik M2, lalu mengembalikan unit dengan status `aktif` saja, diurutkan menurut nama.
+        Hasil disimpan sementara 10 menit. Kalau M2 gagal dihubungi, kegagalan itu disimpan 1 menit sebelum M2 dicoba lagi.
+      security: []
+      responses:
+        '200':
+          description: Daftar unit usaha aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        kode:
+                          type: [string, "null"]
+                          example: UNIT-001
+                        nama:
+                          type: [string, "null"]
+                          example: Warung Nasi Berkah
+                        kategori:
+                          type: [string, "null"]
+                          example: Kuliner
+                        divisi:
+                          type: [string, "null"]
+                          example: Operasional
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        example: 9
+        '503':
+          description: M2 sedang tidak bisa dihubungi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                error:
+                  code: M2_UNAVAILABLE
+                  message: Data unit usaha sedang tidak dapat diambil. Coba lagi beberapa saat.
         '500':
           $ref: '#/components/responses/InternalError'
 
