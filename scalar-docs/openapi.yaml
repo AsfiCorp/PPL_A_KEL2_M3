@@ -1000,7 +1000,8 @@ paths:
       summary: Daftar unit usaha aktif dari M2 (K-02)
       description: |
         M3 mengambil data dari `GET {M2_BASE_URL}/api/v1/unit-usaha` milik M2, lalu mengembalikan unit dengan status `aktif` saja, diurutkan menurut nama.
-        Hasil disimpan sementara 10 menit. Kalau M2 gagal dihubungi, kegagalan itu disimpan 1 menit sebelum M2 dicoba lagi.
+        Hasil disimpan sementara 10 menit. Kalau M2 gagal, M3 mencoba sekali lagi. Kalau masih gagal, M3 memakai daftar terakhir yang berhasil, dan M2 baru dicoba lagi 15 detik kemudian.
+        503 hanya muncul kalau M2 gagal dan M3 belum pernah berhasil mengambil daftar.
       security: []
       responses:
         '200':
@@ -1040,7 +1041,7 @@ paths:
                         type: integer
                         example: 9
         '503':
-          description: M2 sedang tidak bisa dihubungi
+          description: M2 sedang tidak bisa dihubungi dan belum ada daftar terakhir yang tersimpan
           content:
             application/json:
               schema:

@@ -84,7 +84,7 @@ class UnitUsahaListTest(M2TestBase):
         self.m2_down()
         APIClient().get(URL)
         APIClient().get(URL)
-        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual(self.urlopen.call_count, m2_client.ATTEMPTS)  # dicoba ulang sekali, lalu tidak dipanggil lagi
 
     def test_respons_m2_rusak_dianggap_mati(self):
         for body in ({"success": True, "data": {"id": 1}}, ["bukan", "objek"]):
@@ -95,6 +95,34 @@ class UnitUsahaListTest(M2TestBase):
     def test_http_error_m2(self):
         self.urlopen.side_effect = urllib.error.HTTPError(M2_URL, 500, "err", {}, io.BytesIO(b"{}"))
         self.assertEqual(APIClient().get(URL).status_code, 503)
+
+
+class UnitUsahaRetryTest(M2TestBase):
+    """M2 kadang gagal sesaat: coba ulang dan pakai daftar terakhir."""
+
+    def test_gagal_sekali_lalu_berhasil(self):
+        self.urlopen.side_effect = [urllib.error.URLError("reset"), _fake_response(M2_BODY)]
+        res = APIClient().get(URL)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["meta"]["total"], 2)
+        self.assertEqual(self.urlopen.call_count, 2)
+
+    def test_m2_mati_pakai_daftar_terakhir(self):
+        APIClient().get(URL)  # berhasil, tersimpan sebagai daftar terakhir
+        cache.delete(m2_client.CACHE_KEY)  # cache 10 menit habis
+        self.m2_down()
+        with self.assertLogs("partners.m2_client", "WARNING") as logs:
+            res = APIClient().get(URL)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([u["id"] for u in res.json()["data"]], [2, 1])
+        self.assertIn("memakai daftar terakhir", logs.output[0])
+        self.assertIn("timeout", logs.output[0])  # penyebab ikut dicatat
+
+    def test_kegagalan_di_cache_15_detik(self):
+        self.m2_down()
+        with mock.patch.object(m2_client.cache, "set", wraps=m2_client.cache.set) as cache_set:
+            APIClient().get(URL)
+        cache_set.assert_any_call(m2_client.CACHE_KEY, m2_client.FAILED, 15)
 
 
 class UnitUsahaValidationTest(M2TestBase):
