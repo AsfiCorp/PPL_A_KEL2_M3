@@ -56,6 +56,8 @@ Results on `2218b26`:
   - **BUG-007 (Major, FE M3 + M2):** the Unit Usaha dropdown is not filtered by Kategori Usaha (Produk/Jasa). M2 data carries no Produk/Jasa attribute, so M3 has nothing to filter on.
   - **BUG-008 (Minor, FE M3):** the banner "Menunggu akun M1. Partner sudah terverifikasi…" and the Coba Lagi button are still shown for a suspended partner (`admin_ui.py:62` includes the `inactive` class).
   - **BUG-009 (Major, FE M3):** the partner appeal page is missing. The suspension email links to `/banding/?token=…`, which returns 404; only the JSON APIs exist.
+- Manual browser test by Athaillah on 2026-12-30 (local build, seeded data), areas without admin login — **7 of 7 tested areas PASS, no defect**: (1) 4-step registration flow and per-step validation, (2) document upload checks, (3) password show/hide buttons on both fields, (4) BUG-005 negative cases (no pending notice for a rejected or new email), (5) Cek Status validation and privacy, (6) rejection reason shown on Cek Status, (7) navigation. **Not tested:** narrow/mobile layout and keyboard navigation. Admin pages and emails were not part of this run.
+- Final automated gate on 2026-12-30 after all QA changes (commit `96fd7cb` + manual results): `manage.py check` PASS, `makemigrations --check --dry-run` PASS (`No changes detected`), `manage.py test partners` **330 passed, 0 failure, 0 error**, and project-wide `manage.py test` **330 passed, 0 failure, 0 error**.
 
 ### QA fixes applied in Run 4 (need dev review before merge)
 

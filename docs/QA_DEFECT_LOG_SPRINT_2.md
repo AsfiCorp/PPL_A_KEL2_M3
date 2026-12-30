@@ -189,3 +189,32 @@ Diuji lewat browser pada server lokal (branch QA, isi kode sama dengan `origin/t
 | BUG-009 | Major | Halaman form banding partner di `/banding/` | **FE M3** |
 
 Status ketiganya: **Open — belum diperbaiki.** Belum ada perbaikan dari QA karena BUG-007 menunggu perubahan data M2, BUG-008 menunggu keputusan pemilik, dan BUG-009 berupa halaman baru.
+
+### Hasil uji manual tanpa login — 30 Des 2026 (Athaillah)
+
+Diuji lewat browser pada server lokal. **7 area diuji, semuanya LULUS, tidak ada bug baru.**
+
+| No | Area | Yang dicek | Hasil |
+|---|---|---|---|
+| 1 | Alur pendaftaran 4 langkah | Validasi tiap langkah, langkah Tinjau, submit | **LULUS** |
+| 2 | Unggah berkas | Berkas bukan gambar, ukuran di atas batas, berkas wajib | **LULUS** |
+| 3 | Tombol mata password | Kedua kolom bisa dimunculkan/disembunyikan | **LULUS** |
+| 4 | Notis "masih diproses" (BUG-005) | Tidak muncul untuk email ditolak dan email baru | **LULUS** |
+| 5 | Cek status: validasi dan privasi | Format email, email kosong, `partner_id` orang lain tidak membuka data | **LULUS** |
+| 6 | Cek status: alasan penolakan | Alasan penolakan tampil untuk partner ditolak | **LULUS** |
+| 7 | Navigasi | Tautan header/drawer, keluar, toko saya, halaman 404 | **LULUS** |
+
+Belum diuji: tampilan layar sempit (ponsel) dan navigasi keyboard.
+
+### Gate otomatis akhir — 30 Des 2026
+
+Dijalankan ulang setelah seluruh perubahan QA (perbaikan BUG-003/005, test NFR, test regresi) dan setelah uji manual di atas.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `manage.py check` | PASS |
+| `makemigrations --check --dry-run` | PASS (`No changes detected`) |
+| `manage.py test partners` | **330 test lulus, 0 gagal, 0 error** |
+| `manage.py test` (seluruh proyek) | **330 test lulus, 0 gagal, 0 error** |
+
+Suite otomatis tidak menemukan kegagalan. BUG-007, BUG-008, dan BUG-009 hanya ketahuan lewat uji manual karena belum ada uji otomatis yang mencakup kasus tersebut (lihat tabel matriks).
