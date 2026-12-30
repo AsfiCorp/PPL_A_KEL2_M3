@@ -6,6 +6,7 @@ from django.core.validators import validate_email
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
@@ -22,6 +23,7 @@ from .public_api import (
     catalog_list,
 )
 from .serializers import PartnerRegistrationSerializer
+from . import validators
 from .validators import email_format_message
 
 
@@ -38,8 +40,48 @@ def _registration_context(request, form, **extra):
         'unit_usaha_options': units,
         'unit_usaha_available': available,
         'selected_unit_usaha': request.POST.get('unit_usaha_id', ''),
+        # BUG-003 QA: batas tanggal lahir di sisi browser (usia minimal 17 tahun,
+        # tidak boleh masa depan). Validasi server tetap di validators.py.
+        'tanggal_lahir_min': _batas_usia_minimal(),
+        'tanggal_lahir_max': timezone.localdate(),
         **extra,
     }
+
+
+def _batas_usia_minimal():
+    hari_ini = timezone.localdate()
+    usia_minimal = getattr(validators, 'USIA_MINIMAL', 17)
+    try:
+        return hari_ini.replace(year=hari_ini.year - usia_minimal)
+    except ValueError:  # 29 Februari
+        return hari_ini.replace(year=hari_ini.year - usia_minimal, day=28)
+
+
+def _pending_email_notice(request):
+    """BUG-005 QA: email yang didaftarkan sudah punya pendaftaran pending.
+
+    Beri tahu pengguna dan tautkan ke cek status, supaya alur tetap jalan
+    walau pendaftaran dilakukan dari perangkat lain (session berbeda).
+    """
+    from urllib.parse import urlencode
+
+    for field, value in (
+        ('email_usaha', request.POST.get('email_usaha')),
+        ('email_akun', request.POST.get('account_email')),
+    ):
+        email = (value or '').strip()
+        if not email:
+            continue
+        partner = (
+            Partner.objects.filter(**{f'{field}__iexact': email})
+            .order_by('-created_at').first()
+        )
+        if partner is not None and partner.status == Partner.StatusPendaftaran.PENDING:
+            return {
+                'email': email,
+                'url': reverse('partner_ui:registration-status') + '?' + urlencode({'email': email}),
+            }
+    return None
 
 
 def home(request):
@@ -94,10 +136,14 @@ def register_partner(request):
 
             form = PartnerRegistrationForm(request.POST, request.FILES)
             messages.error(request, 'Pendaftaran partner gagal dikirim. Silakan periksa kembali data Anda.')
+            extra = {}
+            notice = _pending_email_notice(request)
+            if notice is not None:
+                extra['pending_email_notice'] = notice
             return render(
                 request,
                 'partners/register_partner.html',
-                _registration_context(request, form, registration_errors=serializer.errors),
+                _registration_context(request, form, registration_errors=serializer.errors, **extra),
             )
 
         form = PartnerRegistrationForm(request.POST, request.FILES)

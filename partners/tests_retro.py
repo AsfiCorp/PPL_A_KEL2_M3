@@ -161,3 +161,63 @@ class TeleponTest(TestCase):
             with self.subTest(value=value), self.assertRaisesMessage(
                     serializers.ValidationError, MSG_TELEPON_TIDAK_VALID):
                 validate_phone(value)
+
+
+class PerbaikanDefectQATest(TestCase):
+    """Regresi untuk defect FE yang ditutup QA (BUG-003, BUG-005)."""
+
+    url_daftar = reverse('partner_ui:partner-registration')
+
+    def test_bug003_input_tanggal_lahir_punya_batas_usia(self):
+        """BUG-003: input tanggal lahir punya min (17 tahun) dan max (hari ini)."""
+        from django.utils import timezone
+
+        res = self.client.get(self.url_daftar)
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode('utf-8')
+
+        hari_ini = timezone.localdate()
+        usia_minimal = 17
+        batas = hari_ini.replace(year=hari_ini.year - usia_minimal)
+        tag = html[html.index('id="id_tanggal_lahir"'):]
+        tag = tag[:tag.index('>')]
+        self.assertIn(f'max="{hari_ini.isoformat()}"', tag)
+        self.assertIn(f'min="{batas.isoformat()}"', tag)
+
+    def test_bug005_email_pending_di_perangkat_lain_dapat_tautan_cek_status(self):
+        """BUG-005: daftar ulang dengan email yang masih pending -> notis + tautan cek status.
+
+        Session browser ini tidak punya pendaftaran (meniru perangkat lain).
+        """
+        make_partner('bug005')  # status pending, email bug005@contoh.com
+
+        res = self.client.post(self.url_daftar, {
+            'complete_registration': 'true',
+            'email_usaha': 'bug005@contoh.com',
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertNotIn('partner_application_id', self.client.session)
+
+        html = res.content.decode('utf-8')
+        self.assertIn('masih diproses', html)
+        self.assertIn('bug005@contoh.com', html)
+        self.assertIn('Cek Status Pendaftaran', html)
+        self.assertIn('/pendaftaran-partner/status/?email=bug005%40contoh.com', html)
+
+    def test_bug005_tidak_ada_notis_bila_email_baru(self):
+        """Email yang belum terdaftar tidak menampilkan notis pending."""
+        res = self.client.post(self.url_daftar, {
+            'complete_registration': 'true',
+            'email_usaha': 'belumada@contoh.com',
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertNotIn('masih diproses', res.content.decode('utf-8'))
+
+    def test_bug005_tidak_ada_notis_bila_pendaftar_sudah_ditolak(self):
+        """Notis 'masih diproses' hanya untuk status pending, bukan ditolak."""
+        make_partner('bug005b', status='ditolak')
+        res = self.client.post(self.url_daftar, {
+            'complete_registration': 'true',
+            'email_usaha': 'bug005b@contoh.com',
+        })
+        self.assertNotIn('masih diproses', res.content.decode('utf-8'))

@@ -32,6 +32,13 @@
         </ul>
     </div>
 
+    {% if pending_email_notice %}
+    <div class="status-notice" role="status" data-pending-email-notice>
+        <span class="status-notice-icon" aria-hidden="true">i</span>
+        <p>Pendaftaran dengan email <strong>{{ pending_email_notice.email }}</strong> masih diproses. Anda dapat memantau statusnya di <a href="{{ pending_email_notice.url }}">halaman Cek Status Pendaftaran</a>.</p>
+    </div>
+    {% endif %}
+
     <!-- Stepper Indicator -->
     <ol class="registration-steps" aria-label="Tahapan pendaftaran">
         <li class="is-active" data-indicator="1" aria-current="step">
@@ -192,7 +199,7 @@
                 </div>
                 <div class="form-field">
                     <label for="id_tanggal_lahir">Tanggal Lahir <span class="required-mark" aria-label="wajib diisi">*</span></label>
-                    <input class="form-control" id="id_tanggal_lahir" name="tanggal_lahir" type="date" placeholder="Masukan tanggal lahir" value="{{ form.tanggal_lahir.value|default:'' }}" required>
+                    <input class="form-control" id="id_tanggal_lahir" name="tanggal_lahir" type="date" placeholder="Masukan tanggal lahir" value="{{ form.tanggal_lahir.value|default:'' }}" min="{{ tanggal_lahir_min|date:'Y-m-d' }}" max="{{ tanggal_lahir_max|date:'Y-m-d' }}" required>
                     <div class="field-errors" data-field-errors="tanggal_lahir"></div>
                 </div>
                 <div class="form-field form-field-wide">
