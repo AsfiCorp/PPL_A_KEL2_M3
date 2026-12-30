@@ -73,8 +73,8 @@ Results on `2218b26`:
 | T29 | **PASS** — plan/matrix derived from Sprint 2 AC; artifacts in `docs/test-plan-s2/` (md, pdf, xlsx). Needs Milda's approval to move to Done |
 | T30 | PASS automated — US2 auth/permission/approve/reject/M1 mock |
 | T31 | PASS automated / external pending — US4 transitions pass; email/event pending |
-| T32 | BLOCKED — M1/M4/M5 staging and K-03/K-06 evidence required |
-| T33 | PENDING — Vercel browser acceptance required |
+| T32 | PARTIAL — admin pages PASS read-only on Vercel with the M1 QA account (login, wrong password, other-module accounts rejected, list filters, 10 detail pages, document links, buttons per status). Write actions (reject, suspend, approve), email content and M4/M5 cross-module flow still untested |
+| T33 | PARTIAL — public pages, admin redirects, 404 handling and CORS from M4 PASS on the Vercel build via HTTP; browser behaviour (JS, dialogs, mobile) untested |
 | T42 | PASS automated — K-06, status-by-email and NFR tests exist in `partners/tests_nfr.py` (11 passed). Branch `feature/T42-…` itself contains CI/README only |
 | NFR-01 / INC-01 | **Fixed (T37/K-06)** — public detail answers 404 for non-verified partners and sends no NIK, birth date, files or rejection reason |
 | BUG-003 | **Fixed by QA in Run 4, pending dev review** — `min`/`max` on `tanggal_lahir`; server-side validation was already in place |
@@ -146,7 +146,11 @@ Manual test links (local server on port 8000):
 - **Admin login goes through M1** (`m1_client.login`). QA does not own an M1 admin account, so no admin email/password is listed here. Request one from the M1 team to run the admin flows below.
 - **Caution:** approving a partner locally calls the real M1 `create_user`. Do not approve `qa-pending@contoh.com` locally unless a staging M1 account is configured.
 - Admin flows waiting for an M1 account: `/admin-dashboard/`, `/verifikasi-partner/` (detail, setujui, tolak, akun-m1), `/kelola-partner/` (detail, tangguhkan, aktifkan, kirim ulang email).
-- Still blocked: T32 (live M1/M4/M5) and T33 (Vercel URL).
+- Vercel build and admin pages tested on 2026-12-30 over HTTP with the M1 QA account (credentials not stored in the repo) — details in `QA_DEFECT_LOG_SPRINT_2.md`, section "Hasil uji Vercel dan halaman admin":
+  - **T33 PASS (HTTP level):** public pages 200, admin pages redirect to login when signed out, unknown page 404, CORS from the M4 origin answered on `/api/m3/v1/partners/me/status`, login POST without `Referer` rejected 403.
+  - **T32 PASS (read-only):** admin login, wrong password and other-module admin accounts (M2/M4/M5) rejected with correct messages, list filters (status, partner ID, search), 10 partner detail pages with masked NIK, document links (signed, 10 min), and buttons matching each status.
+  - **Confirmed on Vercel:** BUG-008 (banner and Coba Lagi shown for 2 suspended partners) and BUG-009 (`/banding/` returns 404). `/lapor/` also returns 404 (page not built yet, as listed in the README).
+  - **Not tested on purpose:** admin write actions (reject, suspend, approve) because they change shared data; BUG-006 is therefore still unverified on the Vercel build. Browser-only behaviour is also untested.
 
 QA review branches created locally (not pushed):
 

@@ -26,6 +26,13 @@
 | Manual 9 (status page) | Rejection reason shown on Cek Status | Manual browser test 2026-12-30 | **PASS** |
 | Manual 10 (navigation) | Header/drawer links, logout, my-store page, 404 page | Manual browser test 2026-12-30 | **PASS** |
 | Manual 11 (layout) | Narrow/mobile layout and keyboard navigation | None | **NOT TESTED** |
+| Vercel 1 (HTTP) | Public pages, admin redirects, 404, CORS from M4 | HTTP checks 2026-12-30 on the Vercel build | **PASS** |
+| Vercel 2 (HTTP) | Admin login, wrong password, other-module accounts rejected | HTTP checks 2026-12-30 on the Vercel build | **PASS** |
+| Vercel 3 (HTTP) | List filters, detail pages, document links, buttons per status | HTTP checks 2026-12-30 on the Vercel build | **PASS** |
+| Vercel 4 (HTTP) | "Menunggu akun M1" banner on suspended partners | HTTP checks 2026-12-30 on the Vercel build | **FAIL — BUG-008** (confirmed on Vercel) |
+| Vercel 5 (HTTP) | `/banding/` and `/lapor/` | HTTP checks 2026-12-30 on the Vercel build | **FAIL — BUG-009**; `/lapor/` not built |
+| Vercel 6 | Admin write actions (reject, suspend, approve) and dialogs | None — changes shared data | **NOT TESTED** |
+| Vercel 7 | Browser behaviour: JS validation, NIK reveal, previews, mobile | None | **NOT TESTED** |
 | RETRO-1 | `tests_qa.py` status/privacy | PASS automated | Deployed endpoint |
 | RETRO-2 | Unknown-email case | PASS automated | Deployed endpoint |
 | RETRO-3 | K-06 filtering | PASS automated — `tests_nfr.py::NFR01KeamananKepemilikanDataTest` (404 for non-verified, no private fields) | M5 deployment |
@@ -38,8 +45,8 @@
 | T29 | PASS | New AC-based plan; artifacts in `docs/test-plan-s2/` |
 | T30 | PASS automated | US2 with M1 mock |
 | T31 | PASS automated / external pending | US4 local tests pass |
-| T32 | BLOCKED | M1/M4/M5 staging and K-03/K-06 evidence |
-| T33 | PENDING | Vercel browser acceptance |
+| T32 | PARTIAL — read-only admin flows PASS on Vercel (HTTP, M1 QA account) | Write actions, emails and M4/M5 flow untested |
+| T33 | PARTIAL — public pages, redirects, 404 and CORS PASS on Vercel (HTTP) | Browser acceptance untested |
 | T42 | PASS automated / acceptance pending | `tests_nfr.py` K-06 + status-by-email + NFR tests |
 
 Evidence (Run 4, 2026-12-30, `origin/test` @ `93c6495`): official suite **315 passed**, QA tests `tests_nfr.py` **11 passed** and `tests_retro.py::PerbaikanDefectQATest` **4 passed**; total **330 passed**, system check PASS, migration check `No changes detected`.

@@ -14,8 +14,8 @@
 
 ## Current blockers, not confirmed defects
 
-- T32: shared M1/M4/M5 environment/evidence unavailable.
-- T33: Vercel acceptance evidence unavailable.
+- T32: **sebagian selesai 30 Des 2026** — halaman admin diuji pada build Vercel dengan akun QA M1 (lihat "Hasil uji Vercel dan halaman admin"). Masih terbuka: aksi tolak/tangguhkan/setujui ujung-ke-ujung, isi email, dan alur lintas modul M4/M5.
+- T33: **sebagian selesai 30 Des 2026** — halaman publik, pengalihan admin, dan CORS terbukti di Vercel lewat permintaan HTTP. Uji lewat browser (JavaScript, dialog, tampilan ponsel) belum dilakukan.
 - T31/T42 external email/catalog behavior is not proven by local mocks alone.
 - `feature/partners` is 12 commits behind `origin/test`. This is a process risk, not a code defect: the branch must merge/rebase `test` before the PR so CI validates the real integration state.
 
@@ -218,3 +218,57 @@ Dijalankan ulang setelah seluruh perubahan QA (perbaikan BUG-003/005, test NFR, 
 | `manage.py test` (seluruh proyek) | **330 test lulus, 0 gagal, 0 error** |
 
 Suite otomatis tidak menemukan kegagalan. BUG-007, BUG-008, dan BUG-009 hanya ketahuan lewat uji manual karena belum ada uji otomatis yang mencakup kasus tersebut (lihat tabel matriks).
+
+## Hasil uji Vercel dan halaman admin — 30 Des 2026 (T32/T33)
+
+Dijalankan QA (Athaillah) lewat permintaan HTTP langsung ke build Vercel `https://araya-business-hub-m3.vercel.app` memakai akun QA M1 modul 3 yang diberikan tim. Kredensial tidak dicatat di dokumen maupun repo. **Cara ini membuktikan respons server dan isi halaman, bukan perilaku JavaScript di browser** (lihat "Perlu uji manual browser" di bawah).
+
+### T33 — Build Vercel
+
+| Pemeriksaan | Hasil | Keterangan |
+|---|---|---|
+| Halaman publik `/`, `/pendaftaran-partner/`, `/pendaftaran-partner/status/`, `/toko-saya/`, `/admin-login/` | **LULUS** | Semua 200 |
+| Halaman admin tanpa login (`/admin-dashboard/`, `/verifikasi-partner/`, `/kelola-partner/`) | **LULUS** | 302 ke `/admin-login/?next=…` |
+| Halaman tidak dikenal | **LULUS** | 404, tanpa 500 |
+| CORS dari asal M4 ke `/api/m3/v1/partners/me/status` | **LULUS** | Pra-permintaan OPTIONS dijawab dengan `Access-Control-Allow-Origin: https://araya-business-hub-m4.vercel.app`; respons tanpa token 401 dan tetap membawa header CORS |
+| Perlindungan CSRF saat login | **LULUS** | POST tanpa header `Referer` ditolak 403 |
+| `/banding/` (link di email penangguhan) | **GAGAL — BUG-009** | 404 di build Vercel, sama seperti lokal |
+| `/lapor/` (halaman lapor toko untuk M5) | **BELUM TERSEDIA** | 404; README sudah menandainya "Belum dibuat" (bukan regresi) |
+
+### T32 — Halaman admin (baca-saja)
+
+| Pemeriksaan | Hasil | Keterangan |
+|---|---|---|
+| Login admin dengan `admin.m3@araya.example` | **LULUS** | 302 ke `/admin-dashboard/`; dashboard dan kedua daftar 200 |
+| Password salah | **LULUS** | Tetap di halaman login, pesan "Email atau kata sandi salah." |
+| Akun admin modul lain (M2, M4, M5) | **LULUS** | Ditolak, pesan "Akun ini tidak memiliki akses administrator."; dashboard tetap mengalihkan ke login |
+| Daftar verifikasi partner | **LULUS** | 6 partner; pencarian tanpa cocok menampilkan 0 |
+| Daftar kelola partner: filter status | **LULUS** | `Aktif` 2 partner, `Ditangguhkan` 2 partner |
+| Daftar kelola partner: filter ID partner | **LULUS** | 1 partner sesuai ID |
+| Daftar kelola partner: filter tak dikenal | **LULUS (catatan)** | Nilai status yang tidak dikenal diam-diam kembali ke "Semua status" (`admin_ui.py:142-143`), bukan error |
+| Halaman detail partner (10 halaman) | **LULUS** | Semua 200; NIK tampil tersamar `•••• •••• •••• 7892` |
+| Dokumen KTP dan swafoto | **LULUS** | 2 gambar per halaman lewat tautan bertanda tangan Supabase; dapat dibuka (200, `image/jpeg`), berlaku 600 detik (`storage.py:73`) |
+| Tombol sesuai status | **LULUS** | Terverifikasi: "Tangguhkan". Ditangguhkan tanpa banding: "Aktifkan kembali" nonaktif. Ditangguhkan dengan banding: "Tolak banding" dan "Aktifkan kembali" aktif |
+| Notis "Menunggu akun M1" pada partner ditangguhkan | **GAGAL — BUG-008** | Terkonfirmasi di Vercel pada 2 partner berstatus "Ditangguhkan": notis tampil dan tombol "Coba Lagi" aktif |
+
+### Pengamatan (bukan defect, perlu diketahui pemilik)
+
+| ID | Pengamatan | Penilaian QA |
+|---|---|---|
+| OBS-04 | NIK asli lengkap ada di atribut `data-full` pada tombol "Tampilkan NIK" di halaman detail admin, meskipun yang tampil tersamar | Sesuai desain (dipakai untuk membuka penutup NIK). Halaman hanya dapat dibuka setelah login admin, sehingga tidak bocor ke publik. Disarankan tidak dicetak di laporan otomatis/log |
+| OBS-05 | Tautan dokumen bertanda tangan dapat dibuka tanpa sesi admin | Sifat tautan bertanda tangan: siapa pun yang memegang tautan dapat membuka KTP selama 10 menit. Sesuai desain; pastikan tautan tidak ikut masuk log |
+
+### Perlu uji manual browser
+
+Hal berikut tidak dapat dibuktikan lewat permintaan HTTP dan **belum diuji**:
+
+1. Validasi form di browser (pesan error langsung, tombol Lanjutkan pada tiap langkah) di build Vercel.
+2. Klik "Tampilkan NIK", pratinjau gambar KTP/swafoto, dan buka tautan dokumen.
+3. Dialog dan pesan setelah aksi admin (tolak, tangguhkan, aktifkan kembali, kirim ulang email, tolak banding, abaikan laporan).
+4. Halaman login lewat portal M1 (tombol login M1).
+5. Tampilan layar sempit (ponsel) dan navigasi keyboard.
+6. Tampilan dan isi email yang benar-benar diterima.
+
+### Belum diuji karena mengubah data bersama
+
+Aksi admin yang menulis data (menolak, menangguhkan, menyetujui) belum dijalankan di Vercel karena memengaruhi partner tim lain dan dapat mengirim email serta membuat akun M1 sungguhan. BUG-006 (alasan lemah saat menolak) karena itu **belum diverifikasi di build Vercel**. Belum diuji juga: pencarian 1 huruf, filter kategori, dan urutan "Laporan baru terbanyak".
