@@ -1,18 +1,45 @@
 from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponse, Http404
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_POST
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from . import m2_client
 from .forms import PartnerRegistrationForm
 from .models import Partner
-from .public_api import catalog_list
+from .public_api import (
+    MSG_EMAIL_REQUIRED,
+    MSG_REGISTRATION_NOT_FOUND,
+    catalog_list,
+)
 from .serializers import PartnerRegistrationSerializer
+from .validators import email_format_message
+
+
+def _registration_context(request, form, **extra):
+    """Konteks halaman pendaftaran, termasuk pilihan unit usaha dari M2 (K-02)."""
+    try:
+        units = m2_client.list_unit_usaha()
+        available = True
+    except m2_client.M2Unavailable:
+        units, available = [], False
+    return {
+        'active_page': 'my_store',
+        'form': form,
+        'unit_usaha_options': units,
+        'unit_usaha_available': available,
+        'selected_unit_usaha': request.POST.get('unit_usaha_id', ''),
+        **extra,
+    }
 
 
 def home(request):
@@ -39,14 +66,7 @@ def my_store(request):
         )
 
     form = PartnerRegistrationForm()
-    return render(
-        request,
-        'partners/register_partner.html',
-        {
-            'active_page': 'my_store',
-            'form': form,
-        },
-    )
+    return render(request, 'partners/register_partner.html', _registration_context(request, form))
 
 
 @never_cache
@@ -77,11 +97,7 @@ def register_partner(request):
             return render(
                 request,
                 'partners/register_partner.html',
-                {
-                    'active_page': 'my_store',
-                    'form': form,
-                    'registration_errors': serializer.errors,
-                },
+                _registration_context(request, form, registration_errors=serializer.errors),
             )
 
         form = PartnerRegistrationForm(request.POST, request.FILES)
@@ -96,29 +112,70 @@ def register_partner(request):
     else:
         form = PartnerRegistrationForm()
 
-    return render(
-        request,
-        'partners/register_partner.html',
-        {'active_page': 'my_store', 'form': form},
-    )
+    return render(request, 'partners/register_partner.html', _registration_context(request, form))
+
+
+# Isian teks yang dicek saat klik Lanjutkan. Berkas dicek di browser.
+STEP_CHECK_FIELDS = (
+    'account_email', 'password', 'confirm_password',
+    'nama_usaha', 'kategori_usaha', 'unit_usaha_id', 'deskripsi_usaha', 'alamat_usaha',
+    'nomor_telepon_usaha', 'email_usaha',
+    'nama_lengkap', 'nik', 'tempat_lahir', 'tanggal_lahir',
+)
+
+
+@sensitive_post_parameters()
+@never_cache
+@require_POST
+def check_step(request):
+    """Cek isian sampai langkah yang sedang dibuka saat klik Lanjutkan (T39).
+
+    Memakai serializer pendaftaran yang sama dengan saat dikirim, jadi aturan
+    seperti email dan NIK sudah terdaftar tidak baru muncul setelah Konfirmasi.
+    Tidak ada data yang disimpan.
+    """
+    data = {name: request.POST[name] for name in STEP_CHECK_FIELDS if name in request.POST}
+    if not data.get('unit_usaha_id'):
+        data.pop('unit_usaha_id', None)  # unit usaha opsional
+    serializer = PartnerRegistrationSerializer(data=data, partial=True, context={'request': request})
+    serializer.is_valid()
+    return JsonResponse({'errors': {name: str(errors[0]) for name, errors in serializer.errors.items()}})
+
+
+def _status_lookup_page(request, email='', error=None):
+    return render(request, 'partners/registration_status.html', {
+        'active_page': 'my_store',
+        'lookup_mode': True,
+        'lookup_email': email,
+        'lookup_error': error,
+    })
 
 
 @never_cache
 def registration_status(request):
-    partner = None
-    partner_id_param = request.GET.get('partner_id')
-    if partner_id_param:
-        # Kode PRT dihapus (T18): parameter berisi nomor partner (id).
-        if str(partner_id_param).isdigit():
-            partner = Partner.objects.filter(pk=int(partner_id_param)).first()
+    """Status pendaftaran, dicari lewat email usaha atau pendaftaran di browser ini.
 
-    if not partner:
+    Nomor partner tidak diterima dari URL, supaya data pendaftar lain tidak
+    bisa dibuka dengan menebak angka.
+    """
+    if 'email' in request.GET:
+        email = request.GET['email'].strip()
+        if not email:
+            return _status_lookup_page(request, error=MSG_EMAIL_REQUIRED)
+        try:
+            validate_email(email)
+        except ValidationError:
+            return _status_lookup_page(request, email, email_format_message(email))
+        partner = Partner.objects.filter(email_usaha__iexact=email).order_by('-created_at').first()
+        if partner is None:
+            return _status_lookup_page(request, email, MSG_REGISTRATION_NOT_FOUND)
+    else:
         application_id = request.session.get('partner_application_id')
-        if application_id is not None:
+        partner = None
+        if request.GET.get('lookup') != '1' and application_id is not None:
             partner = Partner.objects.filter(pk=application_id).first()
-
-    if not partner:
-        return redirect('partner_ui:partner-registration')
+        if partner is None:
+            return _status_lookup_page(request)
 
     return render(
         request,
@@ -208,9 +265,12 @@ class PartnerListCreateView(APIView):
         # Analisis kode galat sesuai Panduan API Bersama
         email_errors = raw_errors.get('email_usaha', [])
         email_err_str = ' '.join(str(e) for e in email_errors).lower()
+        # Email akun dobel diperlakukan sama dengan email usaha dobel (409, DEF-001 QA).
+        akun_err_str = ' '.join(str(e) for e in raw_errors.get('account_email', [])).lower()
         nik_err_str = ' '.join(str(e) for e in raw_errors.get('nik', [])).lower()
 
-        if 'sudah terdaftar' in email_err_str or 'already exists' in email_err_str:
+        if ('sudah terdaftar' in email_err_str or 'already exists' in email_err_str
+                or 'sudah terdaftar' in akun_err_str):
             error_code = 'EMAIL_DUPLICATE'
             message = 'Email sudah terdaftar.'
             http_status = status.HTTP_409_CONFLICT

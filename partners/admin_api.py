@@ -1,6 +1,6 @@
 """API admin M3: verifikasi pendaftaran (T22), penangguhan, banding, dan laporan (T23).
 
-Semua endpoint di sini hanya untuk admin M3 (login M1 + role admin M3, lihat T21).
+Semua endpoint di sini hanya untuk admin M3 (login M1 + hak akses `required_permission`, lihat T21).
 
     GET  /api/m3/v1/admin/partners                       daftar partner (filter, paginasi)
     POST /api/m3/v1/admin/partners/{id}/approve          pending -> terverifikasi + akun M1
@@ -13,6 +13,9 @@ Semua endpoint di sini hanya untuk admin M3 (login M1 + role admin M3, lihat T21
     GET  /api/m3/v1/admin/appeals                        daftar banding
     POST /api/m3/v1/admin/appeals/{id}/reject            tolak banding (alasan wajib)
     GET  /api/m3/v1/admin/reports                        daftar laporan pembeli
+
+Setelah approve, suspend, dan activate, M3 mengirim event `partner.approved`,
+`partner.suspended`, atau `partner.activated` ke M5 (lihat events.py).
 
 Saat approve, akun partner dibuat di M1 lewat `POST /api/m1/v1/users` memakai
 X-Service-Key milik M3 (lihat m1_client.create_user). Kalau M1 gagal, status tetap `terverifikasi`
@@ -27,11 +30,22 @@ from django.db.models import Count, Exists, OuterRef, Q
 from rest_framework import status as http
 from rest_framework.response import Response
 
-from . import emails, m1_client
-from .authentication import M3AdminAPIView, success
+from . import emails, events, m1_client
+from .authentication import (
+    PERM_PARTNERSHIP_MANAGE,
+    PERM_VENDOR_ACTIVATE,
+    PERM_VENDOR_APPROVE,
+    PERM_VENDOR_REJECT,
+    PERM_VENDOR_SUSPEND,
+    PERM_VENDOR_VIEW,
+    M3AdminAPIView,
+    success,
+)
+from . import m2_client
 from .models import Partner, PartnerAppeal, PartnerReport, PartnerStatusLog
 from .passwords import PasswordDecryptError, decrypt_password
 from .suspension import appeal_url, current_suspension_log
+from .validators import alasan_error
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +84,7 @@ MSG_M1_NO_PASSWORD = (
     "Password pendaftaran tidak tersedia, sehingga akun login partner tidak bisa dibuat otomatis."
 )
 MSG_M1_FORBIDDEN = "Akun login partner belum bisa dibuat karena akses ke sistem akun ditolak. Hubungi pengelola sistem."
-MSG_M1_DUPLICATE = "Email usaha ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."
+MSG_M1_DUPLICATE = "Email akun partner ini sudah terdaftar sebagai akun login, kemungkinan akunnya sudah dibuat sebelumnya. Minta pengelola sistem memeriksanya."
 MSG_M1_REJECTED = "Data akun partner ditolak oleh sistem akun."
 MSG_M1_DOWN = "Sistem akun sedang tidak dapat dihubungi. Coba lagi beberapa saat."
 
@@ -106,6 +120,7 @@ def serialize_admin_partner(p):
     return {
         "id": p.id,
         "unit_usaha_id": p.unit_usaha_id,
+        "unit_usaha_nama": m2_client.unit_usaha_name(p.unit_usaha_id),
         "m1_user_id": p.m1_user_id,
         "nama_usaha": p.nama_usaha,
         "kategori_usaha": p.kategori_usaha,
@@ -113,6 +128,7 @@ def serialize_admin_partner(p):
         "alamat_usaha": p.alamat_usaha,
         "nomor_telepon_usaha": p.nomor_telepon_usaha,
         "email_usaha": p.email_usaha,
+        "email_akun": p.email_akun,
         "penanggung_jawab_nama": p.penanggung_jawab_nama or p.nama_lengkap or None,
         "penanggung_jawab_nik": p.penanggung_jawab_nik or p.nik or None,
         "tempat_lahir": p.tempat_lahir,
@@ -193,12 +209,20 @@ def _paginate(request, qs, serialize):
 
 
 def _required_text(request, field, message):
-    """Ambil teks wajib dari body JSON. Kembalikan (teks, error_response)."""
+    """Ambil alasan wajib dari body JSON. Kembalikan (teks, error_response).
+
+    Kosong memakai pesan AC (`message`). Isi yang tidak jelas, misalnya simbol saja
+    seperti "@#", kurang dari 10 karakter, atau lebih dari 500 karakter, memakai
+    MSG_ALASAN_TIDAK_VALID (BUG-006 QA Sprint 2).
+    """
     body = request.data if hasattr(request.data, "get") else {}
     value = body.get(field)
     value = value.strip() if isinstance(value, str) else ""
     if not value:
         return None, error_response(422, "VALIDATION_ERROR", message, fields={field: message})
+    invalid = alasan_error(value)
+    if invalid:
+        return None, error_response(422, "VALIDATION_ERROR", invalid, fields={field: invalid})
     return value, None
 
 
@@ -218,7 +242,7 @@ def _m1_user_payload(partner, password):
     payload = {
         "partner_id": partner.id,
         "name": (partner.penanggung_jawab_nama or partner.nama_lengkap or partner.nama_usaha)[:150],
-        "email": partner.email_usaha,
+        "email": partner.email_login,
         "password": password,
         "role": settings.M3_PARTNER_ROLE,
         "unit_usaha_id": partner.unit_usaha_id,
@@ -287,7 +311,9 @@ def _link_existing_m1_account(partner, admin_token):
 # ---------------------------------------------------------------------------
 
 class AdminPartnerListView(M3AdminAPIView):
-    """GET /api/m3/v1/admin/partners (permission m3.partners.view)."""
+    """GET /api/m3/v1/admin/partners (permission partner.vendor.view)."""
+
+    required_permission = PERM_VENDOR_VIEW
 
     def get(self, request):
         params = request.query_params
@@ -315,6 +341,7 @@ class AdminPartnerListView(M3AdminAPIView):
             qs = qs.filter(
                 Q(nama_usaha__icontains=q)
                 | Q(email_usaha__icontains=q)
+                | Q(email_akun__icontains=q)
                 | Q(penanggung_jawab_nama__icontains=q)
                 | Q(nama_lengkap__icontains=q)
             )
@@ -389,21 +416,27 @@ class _AdminPartnerActionView(M3AdminAPIView):
 
 
 class AdminPartnerApproveView(_AdminPartnerActionView):
-    """POST .../{id}/approve (m3.partners.approve).
+    """POST .../{id}/approve (partner.vendor.approve).
 
     Status diubah dulu, lalu akun partner dibuat di M1 di luar transaksi. Kegagalan
     M1 tidak membatalkan approve: respons tetap 200 dengan `m1_account.created` false.
     """
 
+    required_permission = PERM_VENDOR_APPROVE
+
     to_status = "terverifikasi"
     success_message = MSG_APPROVED
 
     def after_commit(self, request, partner):
-        return {"m1_account": ensure_m1_account(partner, request.auth)}
+        m1_account = ensure_m1_account(partner, request.auth)
+        events.publish(events.PARTNER_APPROVED, partner)  # setelah akun M1, supaya user_id terisi
+        return {"m1_account": m1_account}
 
 
 class AdminPartnerRejectView(_AdminPartnerActionView):
-    """POST .../{id}/reject (m3.partners.reject), body {"alasan_penolakan": "..."}."""
+    """POST .../{id}/reject (partner.vendor.reject), body {"alasan_penolakan": "..."}."""
+
+    required_permission = PERM_VENDOR_REJECT
 
     to_status = "ditolak"
     success_message = MSG_REJECTED
@@ -418,11 +451,13 @@ class AdminPartnerRejectView(_AdminPartnerActionView):
 
 
 class AdminPartnerM1AccountView(M3AdminAPIView):
-    """POST .../{id}/m1-account: tombol Coba Lagi untuk partner "menunggu akun M1".
+    """POST .../{id}/m1-account (partner.vendor.approve): tombol Coba Lagi untuk partner "menunggu akun M1".
 
     200 kalau akun berhasil dibuat atau ditautkan, 409 kalau partner belum
     terverifikasi atau akunnya sudah ada, 502 `M1_ACCOUNT_FAILED` kalau M1 gagal.
     """
+
+    required_permission = PERM_VENDOR_APPROVE
 
     def post(self, request, pk):
         partner = Partner.objects.filter(pk=pk).first()
@@ -451,6 +486,8 @@ class AdminPartnerSuspendView(_AdminPartnerActionView):
     membatalkan penangguhan (`email_terkirim: false`, admin bisa Kirim Ulang Email).
     """
 
+    required_permission = PERM_VENDOR_SUSPEND
+
     from_status = "terverifikasi"
     to_status = "ditangguhkan"
     success_message = MSG_SUSPENDED
@@ -473,6 +510,7 @@ class AdminPartnerSuspendView(_AdminPartnerActionView):
     def after_commit(self, request, partner):
         log = current_suspension_log(partner)
         sent = emails.send_suspension_email(partner, appeal_url(request, partner, log))
+        events.publish(events.PARTNER_SUSPENDED, partner)
         return {"email_terkirim": sent}
 
 
@@ -481,6 +519,8 @@ class AdminPartnerActivateView(_AdminPartnerActionView):
 
     Hanya kalau ada banding `menunggu`; banding itu ditandai `diterima`.
     """
+
+    required_permission = PERM_VENDOR_ACTIVATE
 
     from_status = "ditangguhkan"
     to_status = "terverifikasi"
@@ -504,15 +544,19 @@ class AdminPartnerActivateView(_AdminPartnerActionView):
         self.appeal.save(update_fields=["status", "admin_id", "updated_at"])
 
     def after_commit(self, request, partner):
-        return {"email_terkirim": emails.send_activated_email(partner)}
+        sent = emails.send_activated_email(partner)
+        events.publish(events.PARTNER_ACTIVATED, partner)
+        return {"email_terkirim": sent}
 
 
 class AdminPartnerEmailView(M3AdminAPIView):
-    """POST .../{id}/emails: Kirim Ulang Email penangguhan. Status tidak berubah.
+    """POST .../{id}/emails (partner.vendor.suspend): Kirim Ulang Email penangguhan. Status tidak berubah.
 
     Link banding sama selama penangguhan yang sama masih berjalan.
     502 `EMAIL_FAILED` kalau server email menolak atau tidak bisa dihubungi.
     """
+
+    required_permission = PERM_VENDOR_SUSPEND
 
     def post(self, request, pk):
         partner = Partner.objects.filter(pk=pk).first()
@@ -561,7 +605,9 @@ def _filter_partner_id(qs, params):
 
 
 class AdminAppealListView(M3AdminAPIView):
-    """GET /api/m3/v1/admin/appeals (partner.appeal.view): filter status, partner_id."""
+    """GET /api/m3/v1/admin/appeals (partner.partnership.manage): filter status, partner_id."""
+
+    required_permission = PERM_PARTNERSHIP_MANAGE
 
     def get(self, request):
         qs = PartnerAppeal.objects.select_related("partner").order_by("-created_at", "-id")
@@ -574,10 +620,12 @@ class AdminAppealListView(M3AdminAPIView):
 
 
 class AdminAppealRejectView(M3AdminAPIView):
-    """POST /api/m3/v1/admin/appeals/{id}/reject (partner.appeal.reject), body {"alasan": "..."}.
+    """POST /api/m3/v1/admin/appeals/{id}/reject (partner.partnership.manage), body {"alasan": "..."}.
 
     Status partner tetap `ditangguhkan`; partner boleh mengajukan banding lagi.
     """
+
+    required_permission = PERM_PARTNERSHIP_MANAGE
 
     def post(self, request, pk):
         alasan, error = _required_text(request, "alasan", MSG_ALASAN_BANDING_WAJIB)
@@ -612,7 +660,9 @@ class AdminAppealRejectView(M3AdminAPIView):
 # ---------------------------------------------------------------------------
 
 class AdminReportListView(M3AdminAPIView):
-    """GET /api/m3/v1/admin/reports (partner.report.view): filter partner_id, status."""
+    """GET /api/m3/v1/admin/reports (partner.partnership.manage): filter partner_id, status."""
+
+    required_permission = PERM_PARTNERSHIP_MANAGE
 
     def get(self, request):
         qs = PartnerReport.objects.select_related("partner").order_by("-created_at", "-id")
@@ -625,7 +675,9 @@ class AdminReportListView(M3AdminAPIView):
 
 
 class AdminPartnerReportRejectView(M3AdminAPIView):
-    """POST .../{id}/reports/reject (partner.report.reject): laporan `baru` -> `diabaikan`."""
+    """POST .../{id}/reports/reject (partner.partnership.manage): laporan `baru` -> `diabaikan`."""
+
+    required_permission = PERM_PARTNERSHIP_MANAGE
 
     def post(self, request, pk):
         if not Partner.objects.filter(pk=pk).exists():

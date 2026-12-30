@@ -3,13 +3,11 @@
     // Microservices Client-Side API Consumer - Modul 3 (Araya Business Hub)
     // Langsung memanggil REST API backend:
     // - POST /api/m3/v1/partners/ (Pendaftaran Partner M3-US1)
-    // - GET  /api/m3/v1/partners/{partner_id}/ (Cek Status Pendaftaran M3-US3)
+    // Halaman status dirender server, dicari lewat email usaha (M3-US3).
     // =========================================================================
 
-    // Base path halaman M3 dari <body data-base>: "/m3/" lewat portal M1, "/" di lokal.
-    // API tetap dipanggil dengan path absolut /api/m3/v1/..., karena M1 punya rewrite sendiri untuk /api/m3.
-    const BASE_PATH = (document.body?.dataset.base || '').replace(/\/$/, '');
-    const m3Url = (path) => `${BASE_PATH}${path}`;
+    // API dipanggil dengan path absolut /api/m3/v1/..., karena M1 punya rewrite sendiri untuk /api/m3.
+    // Alamat halaman M3 diambil dari atribut data-* di form, supaya awalan /m3 ikut terbawa.
 
     const getCsrfToken = () => {
         const input = document.querySelector('[name=csrfmiddlewaretoken]');
@@ -165,11 +163,158 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
+        // Aturan dan pesan di bawah sama dengan backend (validators.py, passwords.py, serializers.py).
+        const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+        const failField = (name, message) => {
+            const field = registrationForm.elements.namedItem(name);
+            const target = field?.type === 'file' ? field.closest('.upload-control') : field;
+            setFieldError(target, registrationForm.querySelector(`[data-field-errors="${name}"]`), message);
+            return false;
+        };
+
+        // Sorot isian pertama yang salah di langkah ini dan gulir layar ke sana.
+        const focusFirstError = () => {
+            const errorBox = Array.from(registrationForm.querySelectorAll(
+                '.registration-step:not([hidden]) [data-field-errors]'
+            )).find((box) => box.textContent.trim());
+            if (!errorBox) return;
+            const field = registrationForm.elements.namedItem(errorBox.dataset.fieldErrors);
+            const target = field?.type === 'file' ? field.closest('.upload-control') : field;
+            target?.focus({ preventScroll: true });
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            (errorBox.closest('.form-field') || errorBox).scrollIntoView({
+                behavior: reduceMotion ? 'auto' : 'smooth',
+                block: 'center',
+            });
+        };
+
+        const emailFormatMessage = (email) => (email.includes('@')
+            ? 'Format email tidak valid.'
+            : 'Format email tidak valid, harus ada tanda @. Contoh: nama@email.com');
+
+        const passwordError = (password, email) => {
+            if (!password) return 'Password wajib diisi.';
+            if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+                return 'Password minimal 8 karakter dan mengandung kombinasi huruf serta angka.';
+            }
+            if (new TextEncoder().encode(password).length > 72) return 'Password terlalu panjang, maksimal 72 karakter.';
+            if (password.toLowerCase() === email.trim().toLowerCase()) return 'Password tidak boleh sama dengan email.';
+            return null;
+        };
+
+        const fileError = (name, label) => {
+            const file = registrationForm.elements.namedItem(name)?.files?.[0];
+            if (!file) return null;
+            if (file.size > MAX_FILE_BYTES) return `Ukuran berkas ${label} maksimal 5 MB.`;
+            if (!/\.(jpe?g|png)$/i.test(file.name)) return `Format berkas ${label} harus berupa gambar JPG atau PNG.`;
+            return null;
+        };
+
+        const birthDateError = (value) => {
+            const [year, month, day] = value.split('-').map(Number);
+            const now = new Date();
+            const birth = new Date(year, month - 1, day);
+            if (birth > now) return 'Tanggal lahir tidak boleh melewati hari ini.';
+            const hadBirthday = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= day);
+            return now.getFullYear() - year - (hadBirthday ? 0 : 1) < 17 ? 'Usia minimal 17 tahun sesuai syarat KTP.' : null;
+        };
+
+        // Berkas dibuka di browser, supaya gambar rusak atau berkas lain yang diganti
+        // namanya jadi .jpg ketahuan di langkah ini.
+        const filesAreImages = async (stepNumber) => {
+            const labels = {
+                2: { profil_usaha: 'profil usaha' },
+                3: { ktp: 'foto KTP', foto_pemegang_ktp: 'foto selfie KTP' },
+            }[stepNumber] || {};
+            let isValid = true;
+            for (const [name, label] of Object.entries(labels)) {
+                const file = registrationForm.elements.namedItem(name).files[0];
+                if (!file) continue;
+                try {
+                    (await createImageBitmap(file)).close();
+                } catch {
+                    isValid = failField(name, `Format berkas ${label} harus berupa gambar JPG atau PNG.`);
+                }
+            }
+            return isValid;
+        };
+
+        // Tampilkan pesan di bawah kolomnya. Kembalikan langkah paling awal yang bermasalah.
+        const showFieldErrors = (errors) => {
+            let firstStep = null;
+            Object.entries(errors).forEach(([name, message]) => {
+                failField(name, message);
+                const step = Number(registrationForm.querySelector(`[data-field-errors="${name}"]`)
+                    ?.closest('.registration-step')?.dataset.step);
+                if (step && (!firstStep || step < firstStep)) firstStep = step;
+            });
+            return firstStep;
+        };
+
+        // Cek isian sampai langkah ini ke server dengan aturan yang sama seperti saat dikirim.
+        // Kalau server tidak terjangkau, pendaftar boleh lanjut karena semua dicek lagi saat dikirim.
+        const serverAccepts = async (stepNumber) => {
+            const data = new FormData();
+            steps.filter((section) => Number(section.dataset.step) <= stepNumber).forEach((section) => {
+                section.querySelectorAll('input[name]:not([type="file"]), select[name], textarea[name]')
+                    .forEach((field) => data.append(field.name, field.value));
+            });
+            let errors;
+            try {
+                const response = await fetch(registrationForm.dataset.checkStepUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCsrfToken() },
+                    body: data,
+                });
+                if (!response.ok) return true;
+                errors = (await response.json()).errors;
+            } catch (err) {
+                console.debug('Cek langkah gagal:', err);
+                return true;
+            }
+            if (!Object.keys(errors).length) return true;
+            const firstStep = showFieldErrors(errors);
+            if (firstStep && firstStep !== stepNumber) showStep(firstStep);
+            return false;
+        };
+
+        // Vercel menolak kiriman di atas 4,5 MB. Kalau total foto terlalu besar,
+        // fotonya dikecilkan dulu supaya pendaftaran tidak gagal di langkah terakhir.
+        const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+        const shrinkImage = async (file, maxSide, quality) => {
+            const bitmap = await createImageBitmap(file);
+            const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#fff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
+            return blob && blob.size < file.size
+                ? new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' })
+                : file;
+        };
+
+        const fitUploads = async (formData) => {
+            const names = ['profil_usaha', 'ktp', 'foto_pemegang_ktp'].filter((name) => formData.get(name)?.size);
+            const total = () => names.reduce((sum, name) => sum + formData.get(name).size, 0);
+            for (const [maxSide, quality] of [[2000, 0.85], [1600, 0.7]]) {
+                if (total() <= MAX_UPLOAD_BYTES) return;
+                for (const name of names) {
+                    formData.set(name, await shrinkImage(formData.get(name), maxSide, quality));
+                }
+            }
+        };
+
         const validateStep = (stepNumber) => {
             let isValid = true;
             clearFieldErrors(registrationForm);
 
-            if (stepNumber === 1) {
+            if (stepNumber === 2) {
                 const requiredFields = [
                     ['nama_usaha', 'Masukan Nama Usaha'],
                     ['kategori_usaha', 'Pilih Kategori Usaha'],
@@ -186,7 +331,18 @@
                         isValid = false;
                     }
                 });
-            } else if (stepNumber === 2) {
+
+                const phone = registrationForm.elements.namedItem('nomor_telepon_usaha').value.trim();
+                if (phone && !/^\+?\d{9,15}$/.test(phone.replace(/[\s-]/g, ''))) {
+                    isValid = failField('nomor_telepon_usaha', 'Nomor telepon harus 9–15 digit angka, contoh: 081234567890.');
+                }
+                const businessEmail = registrationForm.elements.namedItem('email_usaha');
+                if (businessEmail.value.trim() && !businessEmail.validity.valid) {
+                    isValid = failField('email_usaha', emailFormatMessage(businessEmail.value));
+                }
+                const profileError = fileError('profil_usaha', 'profil usaha');
+                if (profileError) isValid = failField('profil_usaha', profileError);
+            } else if (stepNumber === 3) {
                 const requiredFields = [
                     ['nama_lengkap', 'Nama lengkap penanggung jawab wajib diisi'],
                     ['nik', 'NIK wajib diisi (16 digit angka)'],
@@ -208,18 +364,25 @@
                     isValid = false;
                 }
 
+                const birthDate = registrationForm.elements.namedItem('tanggal_lahir').value;
+                const ageError = birthDate && birthDateError(birthDate);
+                if (ageError) isValid = failField('tanggal_lahir', ageError);
+
+                [['ktp', 'foto KTP'], ['foto_pemegang_ktp', 'foto selfie KTP']].forEach(([name, label]) => {
+                    const message = fileError(name, label);
+                    if (message) isValid = failField(name, message);
+                });
+
                 // Cek unggah dokumen KTP & Foto memegang KTP
                 const ktpInput = registrationForm.elements.namedItem('ktp');
                 const fotoPemegangInput = registrationForm.elements.namedItem('foto_pemegang_ktp');
                 if (ktpInput && (!ktpInput.files || ktpInput.files.length === 0)) {
-                    setFieldError(null, registrationForm.querySelector('[data-field-errors="ktp"]'), 'Unggah foto KTP wajib disertakan.');
-                    isValid = false;
+                    isValid = failField('ktp', 'Unggah foto KTP wajib disertakan.');
                 }
                 if (fotoPemegangInput && (!fotoPemegangInput.files || fotoPemegangInput.files.length === 0)) {
-                    setFieldError(null, registrationForm.querySelector('[data-field-errors="foto_pemegang_ktp"]'), 'Unggah swafoto memegang KTP wajib disertakan.');
-                    isValid = false;
+                    isValid = failField('foto_pemegang_ktp', 'Unggah swafoto memegang KTP wajib disertakan.');
                 }
-            } else if (stepNumber === 3) {
+            } else if (stepNumber === 1) {
                 const emailField = registrationForm.elements.namedItem('account_email');
                 const passField = registrationForm.elements.namedItem('password');
                 const confirmField = registrationForm.elements.namedItem('confirm_password');
@@ -227,13 +390,13 @@
                 if (!emailField || !emailField.value.trim()) {
                     setFieldError(emailField, registrationForm.querySelector('[data-field-errors="account_email"]'), 'Email akun wajib diisi');
                     isValid = false;
+                } else if (!emailField.validity.valid) {
+                    isValid = failField('account_email', emailFormatMessage(emailField.value));
                 }
-                if (!passField || passField.value.length < 8) {
-                    setFieldError(passField, registrationForm.querySelector('[data-field-errors="password"]'), 'Password minimal 8 karakter');
-                    isValid = false;
-                }
+                const passwordMessage = passwordError(passField.value, emailField.value);
+                if (passwordMessage) isValid = failField('password', passwordMessage);
                 if (!confirmField || confirmField.value !== (passField ? passField.value : '')) {
-                    setFieldError(confirmField, registrationForm.querySelector('[data-field-errors="confirm_password"]'), 'Konfirmasi password tidak cocok.');
+                    setFieldError(confirmField, registrationForm.querySelector('[data-field-errors="confirm_password"]'), 'Konfirmasi password tidak sesuai.');
                     isValid = false;
                 }
             }
@@ -246,6 +409,7 @@
                 business: [
                     ['Nama Usaha', 'nama_usaha'],
                     ['Kategori', 'kategori_usaha', true],
+                    ['Unit Usaha', 'unit_usaha_id', true],
                     ['Nomor Telepon Usaha', 'nomor_telepon_usaha'],
                     ['Email Usaha', 'email_usaha'],
                     ['Alamat Usaha', 'alamat_usaha'],
@@ -289,8 +453,24 @@
         };
 
         nextButtons.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                if (!validateStep(currentStep)) return;
+            btn.addEventListener('click', async () => {
+                if (btn.disabled) return;
+                if (!validateStep(currentStep)) {
+                    focusFirstError();
+                    return;
+                }
+                const checkedStep = currentStep;
+                btn.disabled = true;
+                btn.textContent = 'Memeriksa...';
+                const isValid = await filesAreImages(checkedStep) && await serverAccepts(checkedStep);
+                btn.disabled = false;
+                btn.textContent = 'Lanjutkan';
+                // Pendaftar bisa saja menekan Kembali selama pengecekan.
+                if (!isValid) {
+                    focusFirstError();
+                    return;
+                }
+                if (currentStep !== checkedStep) return;
                 const nextStep = currentStep + 1;
                 if (nextStep === steps.length) {
                     populateConfirmation();
@@ -312,34 +492,19 @@
         registrationForm.addEventListener('submit', async (event) => {
             event.preventDefault();
 
+            // Tombol Enter di langkah 1–3 sama dengan klik Lanjutkan, bukan mengirim form.
+            if (currentStep < steps.length) {
+                registrationForm.querySelector(`[data-step="${currentStep}"] [data-step-next]`)?.click();
+                return;
+            }
+
             // Kumpulkan data multipart form
             const formData = new FormData(registrationForm);
             formData.set('complete_registration', 'true');
 
             // Handle file inputs secara eksplisit
             const profilInput = registrationForm.elements.namedItem('profil_usaha');
-            const ktpInput = registrationForm.elements.namedItem('ktp');
-            const selfieInput = registrationForm.elements.namedItem('foto_pemegang_ktp');
-
-            const profilFile = profilInput?.files?.[0];
-            const ktpFile = ktpInput?.files?.[0];
-            const selfieFile = selfieInput?.files?.[0];
-
-            if (profilFile && profilFile.size > 0) {
-                formData.set('profil_usaha', profilFile);
-            } else {
-                formData.delete('profil_usaha');
-            }
-
-            if (ktpFile && ktpFile.size > 0) {
-                formData.set('ktp', ktpFile);
-                formData.set('foto_ktp', ktpFile);
-            }
-
-            if (selfieFile && selfieFile.size > 0) {
-                formData.set('foto_pemegang_ktp', selfieFile);
-                formData.set('foto_memegang_ktp', selfieFile);
-            }
+            if (!profilInput?.files?.[0]?.size) formData.delete('profil_usaha');
 
             // UI loading state
             if (submitButton) {
@@ -348,6 +513,7 @@
             }
 
             try {
+                await fitUploads(formData);
                 const response = await fetch('/api/m3/v1/partners/', {
                     method: 'POST',
                     headers: {
@@ -357,20 +523,17 @@
                     body: formData
                 });
 
-                const json = await response.json();
+                const json = response.status === 413
+                    ? { message: 'Ukuran foto terlalu besar untuk dikirim. Pilih foto yang lebih kecil.' }
+                    : await response.json();
 
                 if (response.ok && json.success) {
-                    const partnerId = json.data?.partner_id || json.data?.id;
                     sessionStorage.setItem('flash_notification', JSON.stringify({
                         message: 'Pendaftaran partner berhasil dikirim.',
                         type: 'success'
                     }));
-                    if (partnerId) {
-                        sessionStorage.setItem('current_partner_id', partnerId);
-                        window.location.href = m3Url(`/pendaftaran-partner/status/?partner_id=${encodeURIComponent(partnerId)}`);
-                    } else {
-                        window.location.href = m3Url('/pendaftaran-partner/status/');
-                    }
+                    // Nomor pendaftaran disimpan di session server, jadi tidak perlu ada di URL.
+                    window.location.href = registrationForm.dataset.statusUrl;
                 } else {
                     // Penanganan galat validasi dari REST API (422 / 409)
                     if (submitButton) {
@@ -381,33 +544,18 @@
                     const errors = json.error?.fields || json.errors || {};
                     const errorMsg = json.error?.message || json.message || 'Pendaftaran partner gagal dikirim. Silakan periksa kembali data Anda.';
                     window.showNotification(errorMsg, 'error', 5000);
-                    let firstErrorStep = null;
-
-                    Object.entries(errors).forEach(([field, msg]) => {
-                        const fieldEl = registrationForm.elements.namedItem(field);
-                        const errBox = registrationForm.querySelector(`[data-field-errors="${field}"]`);
-                        setFieldError(fieldEl, errBox, msg);
-
-                        if (!firstErrorStep) {
-                            if (['nama_usaha', 'kategori_usaha', 'deskripsi_usaha', 'alamat_usaha', 'nomor_telepon_usaha', 'email_usaha'].includes(field)) {
-                                firstErrorStep = 1;
-                            } else if (['nama_lengkap', 'nik', 'tempat_lahir', 'tanggal_lahir', 'ktp', 'foto_pemegang_ktp', 'foto_ktp', 'foto_memegang_ktp'].includes(field)) {
-                                firstErrorStep = 2;
-                            } else if (['account_email', 'password', 'confirm_password'].includes(field)) {
-                                firstErrorStep = 3;
-                            }
-                        }
-                    });
+                    const firstErrorStep = showFieldErrors(errors);
 
                     const summary = registrationForm.querySelector('.form-summary');
                     if (summary) {
-                        summary.hidden = false;
+                        summary.hidden = !Object.keys(errors).length;
                         const errorList = summary.querySelector('.form-summary-errors');
                         if (errorList) {
                             errorList.replaceChildren();
                             Object.entries(errors).forEach(([f, m]) => {
                                 const li = document.createElement('li');
-                                li.textContent = `${f}: ${m}`;
+                                const label = registrationForm.querySelector(`label[for="id_${f}"]`)?.firstChild?.textContent.trim();
+                                li.textContent = label ? `${label}: ${m}` : m;
                                 errorList.appendChild(li);
                             });
                         }
@@ -415,6 +563,7 @@
 
                     if (firstErrorStep) {
                         showStep(firstErrorStep);
+                        focusFirstError();
                     }
                 }
             } catch (err) {
@@ -423,14 +572,26 @@
                     submitButton.disabled = false;
                     submitButton.textContent = 'Kirim Pendaftaran';
                 }
-                // Fallback: submit form secara tradisional bila koneksi fetch mengalami isu jaringan
-                registrationForm.submit();
+                // Tetap di halaman ini supaya isian dan foto tidak hilang.
+                window.showNotification('Pendaftaran gagal dikirim karena koneksi bermasalah. Silakan coba lagi.', 'error', 8000);
             }
         });
 
         // Tampilkan langkah awal
         showStep(1);
     }
+
+    // Tombol mata: tampilkan atau sembunyikan isi password.
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = document.getElementById(button.getAttribute('aria-controls'));
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(show));
+            button.setAttribute('aria-label', button.getAttribute('aria-label')
+                .replace(/^\S+/, show ? 'Sembunyikan' : 'Tampilkan'));
+        });
+    });
 
     // -------------------------------------------------------------------------
     // Interactive Upload Controls (Drag & Drop, Visual Preview, Accessible Click)
@@ -484,9 +645,7 @@
                     labelEl.textContent = fieldName === 'profil_usaha' ? 'Pilih gambar' : 'Unggah File';
                 }
                 if (hintEl) {
-                    hintEl.textContent = fieldName === 'profil_usaha'
-                        ? 'Klik untuk memilih file PNG, JPG, atau SVG'
-                        : 'Klik untuk memilih file PNG, JPG atau PDF';
+                    hintEl.textContent = 'Klik untuk memilih file PNG atau JPG, maksimal 5 MB';
                 }
                 if (previewEl) {
                     previewEl.innerHTML = '';
@@ -544,62 +703,4 @@
             }
         });
     });
-
-    // -------------------------------------------------------------------------
-    // HIT BACKEND REST API LANGSUNG PADA HALAMAN STATUS (M3-US3)
-    // -------------------------------------------------------------------------
-    const statusContainer = document.querySelector('.status-card');
-    if (statusContainer) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const partnerId = urlParams.get('partner_id') || sessionStorage.getItem('current_partner_id');
-
-        if (partnerId) {
-            fetch(`/api/m3/v1/partners/${encodeURIComponent(partnerId)}/`, {
-                headers: { 'Accept': 'application/json' }
-            })
-            .then(res => res.json())
-            .then(json => {
-                if (json.success && json.data) {
-                    const data = json.data;
-                    const statusVal = data.status; // pending, ditolak, terverifikasi
-                    statusContainer.setAttribute('data-registration-status', statusVal);
-
-                    // Perbarui tanggal pengajuan jika data API ada dan elemen bernilai kosong atau '—'
-                    if (data.created_at) {
-                        const dateEl = statusContainer.querySelector('[data-field="created_at"]');
-                        if (dateEl && (dateEl.textContent.trim() === '—' || !dateEl.textContent.trim())) {
-                            const d = new Date(data.created_at);
-                            if (!isNaN(d.getTime())) {
-                                const day = String(d.getDate()).padStart(2, '0');
-                                const month = String(d.getMonth() + 1).padStart(2, '0');
-                                const year = d.getFullYear();
-                                dateEl.textContent = `${day}/${month}/${year}`;
-                            }
-                        }
-                    }
-
-                    // Perbarui info detail jika berubah
-                    const statusTextEl = statusContainer.querySelector('.detail-row dd .status-badge');
-                    if (statusTextEl) {
-                        const isSuccess = ['terverifikasi', 'approve', 'active'].includes(statusVal);
-                        const isDanger = ['ditolak', 'reject'].includes(statusVal);
-                        const badgeClass = isDanger ? 'danger' : isSuccess ? 'success' : 'pending';
-                        statusTextEl.className = `status-badge status-${badgeClass}`;
-                        const labelMap = {
-                            'pending': 'Menunggu Persetujuan',
-                            'terverifikasi': 'Terverifikasi',
-                            'approve': 'Disetujui',
-                            'active': 'Aktif',
-                            'ditolak': 'Ditolak',
-                            'reject': 'Ditolak',
-                            'ditangguhkan': 'Ditangguhkan',
-                            'suspend': 'Ditangguhkan'
-                        };
-                        statusTextEl.innerHTML = `<span class="status-dot"></span>${labelMap[statusVal] || statusVal}`;
-                    }
-                }
-            })
-            .catch(err => console.debug('Status API fetch background:', err));
-        }
-    }
 })();

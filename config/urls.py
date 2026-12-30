@@ -6,7 +6,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from partners.views import PartnerListCreateView, api_docs, openapi_yaml
-from partners.public_api import PartnerPublicDetailView, RegistrationStatusView
+from partners.public_api import PartnerPublicDetailView, RegistrationStatusView, UnitUsahaListView
+from partners.integration_api import DashboardSummaryView, EventRetryView
 from partners.suspension_api import AppealCreateView, AppealFormView
 
 urlpatterns = [
@@ -21,6 +22,13 @@ urlpatterns = [
     # Cek status pendaftaran pakai email usaha (M3-US3, T37)
     path('api/m3/v1/registrations', RegistrationStatusView.as_view(), name='registration-status-api'),
     path('api/m3/v1/registrations/', RegistrationStatusView.as_view()),
+    path('api/m3/v1/unit-usaha', UnitUsahaListView.as_view(), name='unit-usaha-api'),
+    path('api/m3/v1/unit-usaha/', UnitUsahaListView.as_view()),
+    # K-03: jumlah partner per status untuk dashboard M2 (T24)
+    path('api/m3/v1/dashboard-summary', DashboardSummaryView.as_view(), name='dashboard-summary-api'),
+    path('api/m3/v1/dashboard-summary/', DashboardSummaryView.as_view()),
+    path('api/m3/v1/internal/events/retry', EventRetryView.as_view(), name='event-retry-api'),
+    path('api/m3/v1/internal/events/retry/', EventRetryView.as_view()),
     # Banding partner yang ditangguhkan (M3-US4, T23)
     path('api/m3/v1/appeals/form', AppealFormView.as_view(), name='appeal-form-api'),
     path('api/m3/v1/appeals/form/', AppealFormView.as_view()),

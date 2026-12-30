@@ -2,7 +2,7 @@
 
     GET  /api/m3/v1/appeals/form          data halaman /m3/banding
     POST /api/m3/v1/appeals               ajukan banding
-    POST /api/m3/v1/partners/{id}/reports laporan pembeli dari ikon bendera di toko M5
+    POST /api/m3/v1/partners/{id}/reports laporan pembeli dari halaman lapor M3 (link footer M5)
 
 Banding: partner dikenali dari token link email (tanpa login) atau Bearer token M1
 (dari layar penangguhan di M4). Laporan: tanpa login; IP tidak disimpan, hanya HMAC.

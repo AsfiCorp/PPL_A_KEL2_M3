@@ -1,7 +1,30 @@
+import os
 import uuid
 
 from django.conf import settings
 from django.db import models
+
+
+def _random_name(folder, filename):
+    """Nama berkas acak agar tidak bisa ditebak dan tidak menimpa berkas lain."""
+    ext = os.path.splitext(filename)[1].lower()[:10]
+    return f"{folder}{uuid.uuid4().hex}{ext}"
+
+
+def upload_profil_usaha(instance, filename):
+    return _random_name('partner_profiles/', filename)
+
+
+def upload_ktp(instance, filename):
+    return _random_name('partner_documents/ktp/', filename)
+
+
+def upload_ktp_holder(instance, filename):
+    return _random_name('partner_documents/ktp_holders/', filename)
+
+
+def upload_selfie(instance, filename):
+    return _random_name('partner_documents/selfie/', filename)
 
 
 class Partner(models.Model):
@@ -38,8 +61,11 @@ class Partner(models.Model):
     alamat_usaha = models.TextField()
     nomor_telepon_usaha = models.CharField(max_length=30)
     email_usaha = models.EmailField(unique=True)
+    # Email login di M1, dari langkah pertama pendaftaran. Kosong untuk pendaftar
+    # lama, yang login dengan email usaha.
+    email_akun = models.EmailField(unique=True, null=True, blank=True)
     profil_usaha = models.ImageField(
-        upload_to='partner_profiles/',
+        upload_to=upload_profil_usaha,
         null=True,
         blank=True
     )
@@ -47,9 +73,9 @@ class Partner(models.Model):
     nik = models.CharField(max_length=16, blank=True)
     tempat_lahir = models.CharField(max_length=100, blank=True)
     tanggal_lahir = models.DateField(null=True, blank=True)
-    ktp = models.FileField(upload_to='partner_documents/ktp/', null=True, blank=True)
+    ktp = models.FileField(upload_to=upload_ktp, null=True, blank=True)
     foto_pemegang_ktp = models.FileField(
-        upload_to='partner_documents/ktp_holders/',
+        upload_to=upload_ktp_holder,
         null=True,
         blank=True,
     )
@@ -60,12 +86,12 @@ class Partner(models.Model):
     tempat_lahir = models.CharField(max_length=100, null=True, blank=True)
     tanggal_lahir = models.DateField(null=True, blank=True)
     foto_ktp = models.ImageField(
-        upload_to='partner_documents/ktp/',
+        upload_to=upload_ktp,
         null=True,
         blank=True
     )
     foto_memegang_ktp = models.ImageField(
-        upload_to='partner_documents/selfie/',
+        upload_to=upload_selfie,
         null=True,
         blank=True
     )
@@ -93,6 +119,10 @@ class Partner(models.Model):
         indexes = [
             models.Index(fields=['status', 'unit_usaha_id'], name='partners_status_unit_idx'),
         ]
+
+    @property
+    def email_login(self):
+        return self.email_akun or self.email_usaha
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
@@ -221,7 +251,7 @@ class PartnerEventOutbox(models.Model):
 
 
 class PartnerReport(models.Model):
-    """Laporan pembeli dari ikon bendera di toko M5 (M3-US4, T23).
+    """Laporan pembeli dari halaman lapor M3 (link di footer M5) (M3-US4, T23).
 
     Tidak menyimpan IP atau identitas pelapor. `device_hash` dan `ip_hash` adalah
     HMAC dengan SECRET_KEY, hanya untuk membatasi laporan ganda dan banjir laporan.

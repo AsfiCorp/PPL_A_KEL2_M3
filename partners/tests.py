@@ -62,7 +62,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
 
         self.assertEqual(status_response.status_code, 200)
         self.assertContains(status_response, self.valid_payload['nama_usaha'])
-        self.assertContains(status_response, 'Menunggu persetujuan')
+        self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
 
     def test_post_partner_registration_v1_contract_compliance(self):
         """
@@ -252,6 +252,8 @@ class PartnerRegistrationAPITestCase(APITestCase):
         self.assertEqual(partner.status, 'pending')
 
     def test_completed_registration_creates_account_and_saves_responsible_documents(self):
+        foto = io.BytesIO()
+        Image.new('RGB', (20, 20)).save(foto, 'JPEG')
         payload = {
             **self.valid_payload,
             'email_usaha': 'toko.lengkap@example.com',
@@ -263,7 +265,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
             'ktp': SimpleUploadedFile('ktp.pdf', b'%PDF-1.4 ktp', content_type='application/pdf'),
             'foto_pemegang_ktp': SimpleUploadedFile(
                 'pemegang-ktp.jpg',
-                b'foto pemegang ktp',
+                foto.getvalue(),
                 content_type='image/jpeg',
             ),
             'account_email': 'siti.account@example.com',
@@ -283,6 +285,7 @@ class PartnerRegistrationAPITestCase(APITestCase):
         self.assertEqual(str(partner.tanggal_lahir), payload['tanggal_lahir'])
         self.assertTrue(partner.ktp)
         self.assertTrue(partner.foto_pemegang_ktp)
+        self.assertEqual(partner.email_akun, payload['account_email'])
         self.assertEqual(partner.user.email, payload['account_email'])
         self.assertTrue(partner.user.check_password(payload['password']))
 
@@ -326,7 +329,7 @@ class PartnerRegistrationUITestCase(TestCase):
         self.assertEqual(self.client.get(reverse('partner_ui:home')).status_code, 200)
         store_response = self.client.get(reverse('partner_ui:my-store'))
         self.assertEqual(store_response.status_code, 200)
-        self.assertContains(store_response, 'Pendaftaran partner')
+        self.assertContains(store_response, '<title>Pendaftaran Partner | Araya Business Hub</title>')
         response = self.client.get(self.form_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Informasi Usaha')
@@ -389,8 +392,13 @@ class PartnerRegistrationUITestCase(TestCase):
         self.assertEqual(status_response.status_code, 200)
         self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
         self.assertContains(status_response, 'Toko UI Test')
-        self.assertContains(status_response, 'Menunggu persetujuan')
-        self.assertContains(status_response, 'Tim Araya Business Hub akan meninjau')
+        self.assertContains(status_response, self.valid_payload['email_usaha'])
+        self.assertContains(status_response, 'Pendaftaran Berhasil Dikirim')
+        self.assertContains(status_response, 'akan meninjau data pendaftaran Anda')
+        self.assertContains(status_response, 'Kembali ke Beranda')
+
+        home_response = self.client.get(reverse('partner_ui:home'))
+        self.assertNotContains(home_response, 'Pendaftaran partner berhasil dikirim.')
 
         partner.status = Partner.StatusPendaftaran.TERVERIFIKASI
         partner.save(update_fields=['status', 'updated_at'])
@@ -405,10 +413,9 @@ class PartnerRegistrationUITestCase(TestCase):
         self.assertEqual(store_response.status_code, 200)
         self.assertTemplateUsed(store_response, 'partners/registration_status.html')
         self.assertContains(store_response, 'Pendaftaran Partner')
-        self.assertContains(store_response, 'Status pendaftaran')
         self.assertContains(store_response, 'Toko UI Test')
-        self.assertContains(store_response, 'Kategori usaha')
-        self.assertContains(store_response, 'Tanggal pengajuan')
+        self.assertContains(store_response, 'Kategori Usaha')
+        self.assertContains(store_response, 'Tanggal Pengajuan')
         self.assertContains(store_response, 'Terverifikasi')
         self.assertNotContains(store_response, 'Pendaftaran partner</a>')
 
@@ -435,8 +442,7 @@ class PartnerRegistrationUITestCase(TestCase):
 
         status_response = self.client.get(reverse('partner_ui:registration-status'))
         self.assertContains(status_response, 'data-registration-status="pending"')
-        self.assertContains(status_response, '<span>Toko saya</span>', html=True)
-        self.assertNotContains(status_response, '<a href="/toko-saya/">Toko saya</a>', html=True)
+        self.assertContains(status_response, 'Kembali ke Beranda')
 
     def test_completed_registration_form_saves_documents_and_account(self):
         response = self.client.post(self.form_url, {
@@ -514,7 +520,7 @@ class PartnerRegistrationUITestCase(TestCase):
         response = self.client.get(reverse('partner_ui:registration-status'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Pendaftaran Partner Ditolak')
-        self.assertContains(response, 'Alasan penolakan')
+        self.assertContains(response, 'Alasan Penolakan')
         self.assertContains(response, 'Dokumen legalitas tidak lengkap.')
         self.assertContains(response, 'Coba Mendaftar Kembali')
         self.assertContains(response, 'href="/pendaftaran-partner/"')
@@ -569,8 +575,9 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         self.assertEqual(data['status'], 'pending')
         self.assertEqual(data['penanggung_jawab_nama'], "Budi Santoso")
         self.assertEqual(data['penanggung_jawab_nik'], "3201234567890001")
-        self.assertIn('partner_documents/ktp/', data['foto_ktp'])
-        self.assertIn('partner_documents/selfie/', data['foto_memegang_ktp'])
+        # Link berkas identitas tidak dikirim balik ke pendaftar
+        for field in ('foto_ktp', 'foto_memegang_ktp', 'ktp', 'foto_pemegang_ktp'):
+            self.assertNotIn(field, data)
 
         # Pastikan password dan password_hash tidak bocor pada response JSON
         self.assertNotIn('password', data)
@@ -584,6 +591,9 @@ class PartnerRegistrationTask4_2TestCase(APITestCase):
         # Password disimpan terenkripsi (bukan hash) sampai akun M1 dibuat (T22)
         from partners.passwords import decrypt_password
         self.assertEqual(decrypt_password(partner.password_encrypted), "PasswordAman123!")
+        # Berkas tersimpan dengan nama acak di folder yang benar
+        self.assertRegex(partner.foto_ktp.name, r'^partner_documents/ktp/[0-9a-f]{32}\.(png|jpg|jpeg)$')
+        self.assertRegex(partner.foto_memegang_ktp.name, r'^partner_documents/selfie/[0-9a-f]{32}\.(png|jpg|jpeg)$')
 
     def test_lookup_status_by_partner_id_string(self):
         """
@@ -804,14 +814,14 @@ class PartnerValidationTask5_2TestCase(APITestCase):
 
     def test_password_sama_dengan_email_rejected(self):
         """Aturan M1 (T22): password tidak boleh sama dengan email."""
-        from partners.passwords import MSG_PASSWORD_RULE
+        from partners.passwords import MSG_PASSWORD_EMAIL
         payload = self.base_payload.copy()
         payload["email_usaha"] = "toko99@example.com"
         payload["password"] = "toko99@example.com"
 
         response = self.client.post(self.v1_url, data=payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
-        self.assertEqual(response.data['error']['fields']['password'], MSG_PASSWORD_RULE)
+        self.assertEqual(response.data['error']['fields']['password'], MSG_PASSWORD_EMAIL)
         self.assertFalse(Partner.objects.filter(email_usaha="toko99@example.com").exists())
 
     def test_password_lebih_dari_72_byte_rejected(self):

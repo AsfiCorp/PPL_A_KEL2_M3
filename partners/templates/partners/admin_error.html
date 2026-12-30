@@ -1,0 +1,10 @@
+{% extends 'partners/admin_base.html' %}
+
+{% block breadcrumb %}<span>{{ page_title }}</span>{% endblock %}
+
+{% block content %}
+<section class="admin-detail-page">
+    <header class="admin-page-heading"><div><h1>{{ page_title }}</h1></div></header>
+    <p class="admin-inline-alert" role="alert">{{ error_message }}</p>
+</section>
+{% endblock %}

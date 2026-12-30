@@ -1,13 +1,13 @@
 /* ==============================================================================
    Araya Business Hub - Modul 3: Manajemen Partner
    Light Mode Design System (Pixel-perfect matching PPL_Kelompok2_Modul3.zip)
-   Brand Primary: #1E3A70 | Background: #F8FAFC | Surface: #FFFFFF
+   Brand Primary: #1E3A70 | Background: #F6F8FB | Surface: #FBFCFE (sama dengan M1)
    ============================================================================== */
 
 :root {
     color-scheme: light;
-    --bg: #F8FAFC;
-    --surface: #FFFFFF;
+    --bg: #F6F8FB;
+    --surface: #FBFCFE;
     --surface-subtle: #F1F5F9;
     --border: #E2E8F0;
     --border-input: #CBD5E1;
@@ -90,12 +90,9 @@ body {
     color: var(--text-main);
 }
 
-.brand-mark {
-    width: 26px;
-    height: 26px;
-    background-color: var(--primary);
-    border-radius: 6px;
-    display: inline-block;
+.logo-mark {
+    display: block;
+    flex: 0 0 28px;
 }
 
 .brand-text {
@@ -413,6 +410,11 @@ textarea.is-invalid {
     border-color: var(--danger-dot) !important;
 }
 
+/* Isian salah yang sedang disorot setelah klik Lanjutkan */
+.is-invalid:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-dot) 25%, transparent);
+}
+
 .field-errors {
     color: var(--danger-dot);
     font-size: 12px;
@@ -640,8 +642,7 @@ textarea.is-invalid {
    Status Pendaftaran Card (4-Status Pending, ditolak, terverifikasi)
    ============================================================================== */
 .status-card {
-    max-width: 960px;
-    margin: 0 auto;
+    width: 100%;
     padding: 48px;
     background-color: var(--surface);
     border: 1px solid var(--border);
@@ -688,7 +689,7 @@ textarea.is-invalid {
 
 /* Info Box Pending */
 .status-notice {
-    margin-top: 24px;
+    margin-top: 20px;
     border: 1px solid var(--border-input);
     border-radius: var(--radius-md);
     padding: 16px 20px;
@@ -700,8 +701,11 @@ textarea.is-invalid {
     color: var(--text-muted);
     font-size: 13.5px;
     line-height: 1.5;
-    max-width: 780px;
-    margin: 20px auto 0;
+}
+
+.status-notice p {
+    max-width: none;
+    margin: 0;
 }
 
 .status-notice-icon {
@@ -758,6 +762,8 @@ textarea.is-invalid {
     font-weight: 500;
     display: flex;
     align-items: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .detail-row dd::before {
@@ -808,8 +814,18 @@ textarea.is-invalid {
     background-color: var(--success-dot);
 }
 
+.status-neutral {
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+}
+.status-neutral .status-dot {
+    background-color: var(--text-muted);
+}
+
 .status-actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
     justify-content: flex-end;
     margin-top: 28px;
 }
@@ -983,4 +999,193 @@ textarea.is-invalid {
     .confirmation-list dd::before {
         display: none;
     }
+}
+
+.registration-status-layout {
+    display: flex;
+    width: 100%;
+    max-width: none;
+    min-height: calc(100vh - 64px);
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    background-color: var(--bg);
+    padding: 28px 24px 48px;
+}
+
+.registration-status-layout .message-stack {
+    display: none;
+}
+
+.status-other-email {
+    display: block;
+    width: fit-content;
+    margin: 16px auto 0;
+    color: #334155;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.status-other-email:hover,
+.registration-lookup-back:hover {
+    color: var(--primary-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.registration-lookup-card {
+    width: min(100%, 560px);
+    margin: auto;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    padding: 32px 40px;
+    text-align: center;
+}
+
+.registration-lookup-icon {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    margin: 0 auto 16px;
+    color: var(--primary);
+}
+
+.registration-lookup-icon svg {
+    width: 48px;
+    height: 48px;
+}
+
+.registration-lookup-card h1 {
+    margin-bottom: 8px;
+    color: var(--text-main);
+    font-size: 26px;
+    line-height: 1.3;
+}
+
+.registration-lookup-card > p {
+    margin-bottom: 20px;
+    color: var(--text-muted);
+}
+
+.registration-lookup-error {
+    border: 1px solid #FECACA;
+    border-radius: var(--radius-sm);
+    background: #FEF2F2;
+    padding: 10px 12px;
+    color: #991B1B !important;
+    text-align: left;
+}
+
+.registration-lookup-form {
+    display: grid;
+    gap: 8px;
+    text-align: left;
+}
+
+.registration-lookup-form label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.registration-lookup-form input {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    padding: 0 12px;
+    color: var(--text-main);
+    font: inherit;
+}
+
+.registration-lookup-form .button {
+    min-height: 46px;
+    margin-top: 8px;
+}
+
+.registration-lookup-back {
+    display: inline-block;
+    margin-top: 18px;
+    color: #334155;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+@media (max-width: 768px) {
+    .registration-status-layout {
+        min-height: calc(100vh - 64px);
+        align-items: flex-start;
+        padding: 24px 16px 40px;
+    }
+
+    .registration-lookup-card {
+        padding: 24px 20px;
+    }
+}
+
+@media (max-width: 380px) {
+    .registration-status-layout {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .registration-lookup-card {
+        padding: 20px 16px;
+    }
+}
+
+/* Tautan ke Cek Status di beranda dan halaman pendaftaran (T38) */
+.status-check-link {
+    margin-top: 16px;
+    font-size: 15px;
+}
+
+.status-check-link a {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+/* Tombol mata di kolom password */
+.password-field {
+    position: relative;
+}
+
+.password-field .form-control {
+    padding-right: 48px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    width: 44px;
+    height: 100%;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.password-toggle:hover {
+    color: var(--primary);
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -4px;
+    border-radius: var(--radius-md);
+}
+
+.password-toggle .icon-eye-off,
+.password-toggle[aria-pressed="true"] .icon-eye {
+    display: none;
+}
+
+.password-toggle[aria-pressed="true"] .icon-eye-off {
+    display: block;
 }

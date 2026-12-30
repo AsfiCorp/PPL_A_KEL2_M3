@@ -68,6 +68,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # CORS untuk API M3 yang dipanggil dari browser modul lain (M4)
+    'partners.cors.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # Error di /api/ selalu JSON (404 alamat tidak ada, 500 tanpa traceback)
     'partners.middleware.ApiErrorMiddleware',
@@ -79,6 +81,15 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'config.urls'
+
+# Origin browser yang boleh memanggil /api/m3/v1/ (pisahkan dengan koma).
+CORS_ALLOWED_ORIGINS = [
+    origin.strip().rstrip('/')
+    for origin in os.environ.get(
+        'M3_CORS_ALLOWED_ORIGINS', 'https://araya-business-hub-m4.vercel.app'
+    ).split(',')
+    if origin.strip()
+]
 
 # Semua error DRF memakai amplop {success: false, error: {code, message}}
 REST_FRAMEWORK = {
@@ -203,23 +214,38 @@ if 'test' in sys.argv:
 else:
     SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 
+# Session menyimpan token M1 admin (T25): cookie hanya lewat HTTPS di production.
+SESSION_COOKIE_SECURE = bool(os.environ.get('VERCEL'))
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
 MESSAGE_STORAGE = 'django.contrib.messages.storage.cookie.CookieStorage'
 
 # Integrasi Modul 1 (T21): token dicek lewat GET {M1_BASE_URL}/api/m1/v1/me
 M1_BASE_URL = os.environ.get('M1_BASE_URL', 'https://ppl-m1-be.vercel.app')
-# Kode role admin M3 dari M1 (T17). Kosong = belum ada yang dianggap admin M3.
-M3_ADMIN_ROLE = os.environ.get('M3_ADMIN_ROLE', '')
 # Akun partner di M1 dibuat saat approve (T22) lewat POST {M1_BASE_URL}/api/m1/v1/users
 M3_PARTNER_ROLE = os.environ.get('M3_PARTNER_ROLE', 'partner')
 M3_PARTNER_DIVISION = os.environ.get('M3_PARTNER_DIVISION', '')  # dikirim hanya kalau diisi
 # Kunci X-Service-Key dari pengelola M1 untuk POST /users role partner (T22).
 # Wajib diisi di Vercel, jangan di-commit. Kosong = memakai token admin yang login.
 M3_SERVICE_KEY = os.environ.get('M3_SERVICE_KEY', '')
+# Event ke Modul 5 (T24): POST {M5_BASE_URL}/api/m5/v1/events dengan X-Service-Key = M3_EVENT_SERVICE_KEY.
+M5_BASE_URL = os.environ.get('M5_BASE_URL', 'https://servicem5be.vercel.app')
+# Kunci khusus event ke M5, dibuat M3 dan diberikan ke M5. Jangan di-commit.
+# Kosong = memakai M3_SERVICE_KEY sebagai cadangan.
+M3_EVENT_SERVICE_KEY = os.environ.get('M3_EVENT_SERVICE_KEY', '')
+# Unit usaha dari Modul 2 (K-02): GET {M2_BASE_URL}/api/v1/unit-usaha, publik tanpa token.
+M2_BASE_URL = os.environ.get('M2_BASE_URL', 'https://pplmodul2-production.up.railway.app')
+if 'test' in sys.argv:
+    M2_BASE_URL = ''  # test tidak boleh memanggil M2 sungguhan; test K-02 memakai mock
+# Pelindung endpoint pengiriman ulang event (/api/m3/v1/internal/events/retry). Jangan di-commit.
+CRON_SECRET = os.environ.get('CRON_SECRET', '')
 # Kunci Fernet untuk password_encrypted (T22). Wajib diisi di Vercel, jangan di-commit.
 M3_PASSWORD_KEY = os.environ.get('M3_PASSWORD_KEY', '')
 # Signed URL berkas KTP dan selfie dari bucket privat (T22, T36). Jangan di-commit.
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
 SIGNED_URL_SECONDS = int(os.environ.get('SIGNED_URL_SECONDS', '600'))
+# Link logo usaha di katalog K-06 (bukan data pribadi) boleh berumur lebih panjang.
+LOGO_URL_SECONDS = int(os.environ.get('LOGO_URL_SECONDS', '86400'))
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
