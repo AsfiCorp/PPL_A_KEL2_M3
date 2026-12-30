@@ -69,3 +69,65 @@ Status defect saat ini:
 - **Backend Verified, menunggu FE:** BUG-006 (UI path), BUG-003 (template), BUG-005 (pesan FE + entry point — terkait BUG-004).
 - **Open:** BUG-004 (FE), DEF-002 sisa teks FE.
 
+
+## Review log — 2026-12-30 (QA ulang kode terbaru)
+
+Ruang lingkup: branch QA `feature/T29-rencana-uji-qa-sprint-2` setelah merge `origin/test` @ `93c6495`
+(isi sama dengan `main`; CI GitHub pada `test` hijau). Pengujian dijalankan lokal; merge commit QA `8c8a8b4`.
+
+### Gate otomatis
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `manage.py check` | PASS |
+| `makemigrations --check --dry-run` | PASS (tidak ada migrasi tertinggal) |
+| Suite resmi `partners` (15 file, tanpa `tests_nfr.py`) | **PASS — 315 test, 0 failure, 0 error** (naik dari 233 pada verifikasi 14 Des) |
+| `partners/tests_nfr.py` (NFR-01/02/03 + K-06, ditulis QA) | **PASS — 11 test** |
+| Total | **326 test lulus** |
+
+Tidak ada kegagalan yang dapat direproduksi pada suite resmi, jadi run ini tidak membuka ID defect baru.
+Status defect lama diperbarui berdasarkan kode aktual (bukan hanya catatan backend):
+
+| ID | Bukti di kode | Verdict QA |
+|---|---|---|
+| BUG-004 (tautan cek status di beranda) | `home.html:11` memuat tautan "Cek Status Pendaftaran" ke `registration-status?lookup=1`; `tests_retro.py::test_beranda_dan_pendaftaran_punya_tautan_cek_status` lulus | ✅ **Fixed — boleh ditutup** |
+| DEF-002 (teks "SVG") | Tidak ada lagi teks "SVG" di `register_partner.html` (hanya ikon `<svg>`) | ✅ **Fixed — boleh ditutup** |
+| INC-01 / NFR-01 (API publik membuka data pendaftar) | `public_api.py::PartnerPublicDetailView` hanya menjawab partner terverifikasi; lainnya 404. `PublicPartnerSerializer` tanpa NIK/tanggal lahir/berkas/alasan. 6 test K-06 lulus | ✅ **Fixed (T37) — boleh ditutup** |
+| BUG-003 (usia 17+ di sisi FE) | Input `id_tanggal_lahir` (`register_partner.html:195`) masih **tanpa** atribut `min`/`max` | ⬜ **Open di FE** — backend sudah menolak (verified 14 Des) |
+| BUG-005 (pesan "masih diproses" lintas perangkat) | Teks "masih diproses" tidak ditemukan di template, `site.js`, maupun `views.py` | ⬜ **Open di FE** — backend `registrations?email=` siap |
+| BUG-006 (validasi alasan di halaman admin) | `admin_ui.py` mengirim alasan ke API admin yang memakai `alasan_error()`; tidak ada `minlength` di form | ✅ Terkunci di API; UI mengandalkan pesan 422 API — cek tampilan pesan saat T33 |
+
+### Temuan baru (belum defect, perlu keputusan pemilik)
+
+| ID | Jenis | Severity | Ringkasan | Bukti |
+|---|---|---|---|---|
+| OBS-01 | Kinerja | Low–Medium | Pemuatan **pertama** `/pendaftaran-partner/` menunggu M2 `/unit-usaha`. Terukur 2,80 dtk saat M2 lambat (nyaris batas 3 dtk); dapat mencapai ±12 dtk bila M2 tidak terjangkau dan cache kosong, karena `TIMEOUT_SECONDS = 6` × `ATTEMPTS = 2`. Setelah cache terisi: ±2 mdtk. Halaman **status** (NFR-02) tidak terpengaruh. | `m2_client.py:27-28`, smoke lokal 30 Des, log "K-02 gagal setelah 2 percobaan" |
+| OBS-02 | Proses | Medium | **PR #55** (`login admin lewat M1`) **konflik** dengan `test` pada `admin_login.html`, `admin_dashboard.css`, `tests_admin_ui.py`. Tidak dapat diuji pada kondisi ter-merge sampai dikonflikkan selesai. | `git merge origin/test` pada worktree PR #55: 3 file konflik |
+| OBS-03 | Proses | Medium | **Branch T42** (`537b6ae`) hanya mengubah `ci.yml` + README; **tidak berisi test**. Perubahan `ci.yml` akan **menyempitkan** CI dari `test partners` ke daftar subset. | diff `origin/test..origin/feature/T42-...` |
+
+Usulan: OBS-01 → muat daftar unit secara asinkron atau perpendek timeout saat cache kosong; OBS-02 → minta author PR #55 rebase ke `test`;
+OBS-03 → jangan merge `ci.yml` dari branch T42; gantinya commit test K-06/NFR dari `partners/tests_nfr.py` (sudah lulus) ke suite resmi.
+
+### Cakupan test terhadap AC (untuk T30/T31)
+
+| Task | Cakupan terbukti | Status QA |
+|---|---|---|
+| T30 US2 | `tests_auth` (401/403/503/service key), `tests_admin` (approve, reject 422, 409, filter, paginasi, log, akun M1, coba lagi, signed URL) | ✅ Tercakup otomatis |
+| T31 US4 | `tests_suspension` (tangguhkan 422/409, email, banding, tolak banding, aktifkan kembali, laporan pembeli 404/422/409/429), `tests_events` (event M5, retry, idempoten), `tests_integration` (`partners/me/status`) | ✅ Tercakup otomatis; alur nyata M1/M4/M5 = T32 |
+| T42 | `partners/tests_nfr.py` (`K06CekStatusEmailTest`, `NFR01KeamananKepemilikanDataTest`) + `tests_errors` (`registrations`) | ✅ Lulus lokal; menunggu masuk CI |
+| T21–T24, T37 | 315 test resmi lulus | ✅ Backend Verified |
+| T25/T26/T27/T38/T39 | Smoke lokal 30 Des: rute publik 200; rute admin tanpa login → 302 ke `/admin-login/?next=…`; 404 untuk halaman tak dikenal | ⏳ Tetap In Review sampai uji URL Vercel (T33) |
+
+### Smoke test UI lokal 30 Des (`runserver`, tanpa login admin)
+
+| Rute | Hasil | Catatan |
+|---|---|---|
+| `/` | 200 | |
+| `/pendaftaran-partner/` | 200 | pemuatan pertama 2,8 dtk (OBS-01) |
+| `/pendaftaran-partner/status/` dan `?lookup=1` | 200 | "Cek Status Pendaftaran" |
+| `/toko-saya/` | 200 | |
+| `/admin-login/` | 200 | "Masuk Administrator" (login lewat M1) |
+| `/admin-dashboard/`, `/verifikasi-partner/`, `/kelola-partner/` | 302 → `/admin-login/?next=…` | guard login benar |
+| `/halaman-tidak-ada/` | 404 | |
+
+Belum diuji (butuh lingkungan bersama): login admin sungguhan lewat M1, aksi setujui/tolak/tangguhkan lewat UI, isi 4 email, URL Vercel → T32 dan T33.
