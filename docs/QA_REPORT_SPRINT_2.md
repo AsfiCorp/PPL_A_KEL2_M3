@@ -150,7 +150,8 @@ Manual test links (local server on port 8000):
   - **T33 PASS (HTTP level):** public pages 200, admin pages redirect to login when signed out, unknown page 404, CORS from the M4 origin answered on `/api/m3/v1/partners/me/status`, login POST without `Referer` rejected 403.
   - **T32 PASS (read-only):** admin login, wrong password and other-module admin accounts (M2/M4/M5) rejected with correct messages, list filters (status, partner ID, search), 10 partner detail pages with masked NIK, document links (signed, 10 min), and buttons matching each status.
   - **Confirmed on Vercel:** BUG-008 (banner and Coba Lagi shown for 2 suspended partners) and BUG-009 (`/banding/` returns 404). `/lapor/` also returns 404 (page not built yet, as listed in the README).
-  - **Not tested on purpose:** admin write actions (reject, suspend, approve) because they change shared data; BUG-006 is therefore still unverified on the Vercel build. Browser-only behaviour is also untested.
+  - **Read-only filters PASS on Vercel:** list search (case-insensitive), invalid page numbers, category filter, sort by reports, invalid partner ID and combined filters.
+  - **Scope (instruction of 2026-12-30):** QA is limited to Module 3. No data in other modules was created or changed, and M3 actions that call other modules (approve, suspend, reactivate) were not run. Reject was not run either, so BUG-006 is still unverified on the Vercel build. Browser-only behaviour is also untested.
 
 QA review branches created locally (not pushed):
 

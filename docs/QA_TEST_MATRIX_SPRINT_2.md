@@ -31,7 +31,8 @@
 | Vercel 3 (HTTP) | List filters, detail pages, document links, buttons per status | HTTP checks 2026-12-30 on the Vercel build | **PASS** |
 | Vercel 4 (HTTP) | "Menunggu akun M1" banner on suspended partners | HTTP checks 2026-12-30 on the Vercel build | **FAIL — BUG-008** (confirmed on Vercel) |
 | Vercel 5 (HTTP) | `/banding/` and `/lapor/` | HTTP checks 2026-12-30 on the Vercel build | **FAIL — BUG-009**; `/lapor/` not built |
-| Vercel 6 | Admin write actions (reject, suspend, approve) and dialogs | None — changes shared data | **NOT TESTED** |
+| Vercel 8 (HTTP) | Search, category filter, sort, invalid page number and partner ID | HTTP checks 2026-12-30 on the Vercel build | **PASS** |
+| Vercel 6 | Admin write actions (reject, suspend, approve) and dialogs | Not run — QA limited to Module 3; approve and suspend call other modules | **NOT TESTED** |
 | Vercel 7 | Browser behaviour: JS validation, NIK reveal, previews, mobile | None | **NOT TESTED** |
 | RETRO-1 | `tests_qa.py` status/privacy | PASS automated | Deployed endpoint |
 | RETRO-2 | Unknown-email case | PASS automated | Deployed endpoint |

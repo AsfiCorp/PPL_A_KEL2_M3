@@ -246,6 +246,13 @@ Dijalankan QA (Athaillah) lewat permintaan HTTP langsung ke build Vercel `https:
 | Daftar kelola partner: filter status | **LULUS** | `Aktif` 2 partner, `Ditangguhkan` 2 partner |
 | Daftar kelola partner: filter ID partner | **LULUS** | 1 partner sesuai ID |
 | Daftar kelola partner: filter tak dikenal | **LULUS (catatan)** | Nilai status yang tidak dikenal diam-diam kembali ke "Semua status" (`admin_ui.py:142-143`), bukan error |
+| Pencarian daftar (`q`) | **LULUS** | Tidak peka huruf besar/kecil; satu huruf tetap menyaring (5 dari 6 partner); tidak cocok menampilkan 0; spasi saja diabaikan |
+| Nomor halaman tidak sah (`page=abc`, `0`, `-1`, `999`) | **LULUS** | Kembali ke halaman pertama, 200 (`admin_ui.py:184`) |
+| Kelola partner: filter kategori | **LULUS** | `Produk` 4 partner, `Jasa` 0; nilai tak dikenal kembali ke semua |
+| Kelola partner: urutan "Laporan baru terbanyak" | **LULUS** | Urutan daftar berubah saat `urut=laporan` |
+| Kelola partner: ID partner bukan angka atau tidak ada | **LULUS** | Menampilkan 0 partner |
+| Kelola partner: gabungan filter status dan kategori | **LULUS** | 2 partner |
+| Daftar verifikasi: filter status lewat URL | **LULUS (catatan)** | `status=pending` menampilkan 1 partner; nilai di luar daftar (`terverifikasi`, `menunggu`) kembali ke semua. Halaman ini hanya menyediakan kotak pencarian, tanpa kotak filter status |
 | Halaman detail partner (10 halaman) | **LULUS** | Semua 200; NIK tampil tersamar `•••• •••• •••• 7892` |
 | Dokumen KTP dan swafoto | **LULUS** | 2 gambar per halaman lewat tautan bertanda tangan Supabase; dapat dibuka (200, `image/jpeg`), berlaku 600 detik (`storage.py:73`) |
 | Tombol sesuai status | **LULUS** | Terverifikasi: "Tangguhkan". Ditangguhkan tanpa banding: "Aktifkan kembali" nonaktif. Ditangguhkan dengan banding: "Tolak banding" dan "Aktifkan kembali" aktif |
@@ -265,10 +272,14 @@ Hal berikut tidak dapat dibuktikan lewat permintaan HTTP dan **belum diuji**:
 1. Validasi form di browser (pesan error langsung, tombol Lanjutkan pada tiap langkah) di build Vercel.
 2. Klik "Tampilkan NIK", pratinjau gambar KTP/swafoto, dan buka tautan dokumen.
 3. Dialog dan pesan setelah aksi admin (tolak, tangguhkan, aktifkan kembali, kirim ulang email, tolak banding, abaikan laporan).
-4. Halaman login lewat portal M1 (tombol login M1).
+4. Halaman login lewat portal M1 (tombol login M1) — bergantung pada M1, di luar lingkup uji M3.
 5. Tampilan layar sempit (ponsel) dan navigasi keyboard.
 6. Tampilan dan isi email yang benar-benar diterima.
 
-### Belum diuji karena mengubah data bersama
+### Batas lingkup uji (instruksi 30 Des 2026)
 
-Aksi admin yang menulis data (menolak, menangguhkan, menyetujui) belum dijalankan di Vercel karena memengaruhi partner tim lain dan dapat mengirim email serta membuat akun M1 sungguhan. BUG-006 (alasan lemah saat menolak) karena itu **belum diverifikasi di build Vercel**. Belum diuji juga: pencarian 1 huruf, filter kategori, dan urutan "Laporan baru terbanyak".
+Uji QA dibatasi pada pekerjaan Modul 3. QA tidak membuka situs atau mengubah data di modul lain, dan tidak menjalankan aksi M3 yang memanggil modul lain.
+
+- **Tidak dijalankan:** menyetujui partner (membuat akun login di M1), serta menangguhkan dan mengaktifkan kembali partner (mengirim pemberitahuan ke M5).
+- **Belum dijalankan:** menolak pendaftaran. Aksi ini hanya menyentuh data M3, tetapi menambah data uji ke daftar partner tim sehingga menunggu keputusan pemilik M3. BUG-006 (alasan lemah saat menolak) karena itu **belum diverifikasi di build Vercel**.
+- **Di luar lingkup QA M3:** halaman login lewat portal M1, halaman partner M4, katalog M5, dan dashboard M2.
