@@ -15,6 +15,9 @@
 | US4-5 | Invalid transition | PASS automated | None locally |
 | US4-6 | Appeal rejection | PASS automated | Real email |
 | US4-7 | Error tests | PASS automated | None locally |
+| Manual 1 (registration) | Unit Usaha dropdown follows Kategori Usaha (Produk/Jasa) | None | **FAIL — BUG-007** (manual browser test 2026-12-30) |
+| Manual 2 (admin detail) | "Menunggu akun M1" banner only fits a verified partner | `tests_admin_ui.py` covers the list page only, not the suspended case | **FAIL — BUG-008** (manual browser test 2026-12-30) |
+| Manual 3 (appeal) | Suspension email link opens the partner appeal form | `tests_suspension.py` (API only) | **FAIL — BUG-009** (page `/banding/` returns 404) |
 | RETRO-1 | `tests_qa.py` status/privacy | PASS automated | Deployed endpoint |
 | RETRO-2 | Unknown-email case | PASS automated | Deployed endpoint |
 | RETRO-3 | K-06 filtering | PASS automated — `tests_nfr.py::NFR01KeamananKepemilikanDataTest` (404 for non-verified, no private fields) | M5 deployment |

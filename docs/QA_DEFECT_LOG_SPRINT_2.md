@@ -8,6 +8,9 @@
 | BUG-004 | T25/T38 (FE) | Major | Home page has no entry point to "Cek Status Pendaftaran"; `home.html` only links "Daftar Sekarang"; the lookup entry (`?lookup=1`) exists only inside the status page itself, unreachable by new visitors | Confirmed in `home.html`, `base.html`, `registration_status.html` on `944eb9c` | FE |
 | BUG-005 | T25/T39 (FE) | Major | Pending-registrant redirect only works on the same device (`session['partner_application_id']` in `register_partner`); from another device, re-submitting a pending email yields a generic duplicate error instead of pointing to the email-based status check | Confirmed in `views.py register_partner` on `944eb9c`; T38 email lookup exists but has no visible entry point (relates to BUG-004) | FE (+Backend message) |
 | BUG-006 | T23/T25/T39 | Major | Alasan penangguhan/penolakan only checked for non-empty after `.strip()`; admin can suspend/reject with pure symbols like `@#`; no min/max length, no alnum requirement. Reason flows into audit log and the suspension/rejection email to the partner | Confirmed in `admin_ui.py` (lines 256/262, 291/297) and `admin_api.py` (lines 318-320); repro: suspend with `@#` succeeds, log stores `suspension_reason = "@#"`. Fix proposal + 8 required tests in `docs/QA_REPORT_BUG006_validasi_alasan.md` | Backend + FE |
+| BUG-007 | T25/K-02 (FE + M2) | Major | Dropdown **Unit Usaha** on the registration form is not filtered by the selected **Kategori Usaha** (Produk/Jasa); all active M2 units are listed, sorted by name only | Manual test 2026-12-30 on local build (`origin/test` @ `93c6495`): choosing "Jasa" still lists "Kedai Kopi …", "Kedai Roti Pagi". Code: `register_partner.html:124-129` renders every `unit_usaha_options`; no filter in `site.js`; M2 data has no Produk/Jasa attribute (see "Temuan uji manual" below) | FE M3 + M2 |
+| BUG-008 | T26/T27 (FE admin) | Minor | Banner **"Menunggu akun M1. Partner sudah terverifikasi, tetapi akun loginnya belum dibuat."** and the **Coba Lagi** button are still shown for a partner whose status is **ditangguhkan** | Manual test 2026-12-30 on `/kelola-partner/<id>/` after suspension. Code: `admin_ui.py:62` sets `admin_waiting_m1` for both `verified` and `inactive`; `admin_partner_detail.html:26-33` | FE M3 |
+| BUG-009 | M3-US4 (FE partner) | Major | **Partner appeal page is missing.** The suspension email links to `/banding/?token=…` (or `/m3/banding/…` on the portal), but no such page or form exists; the link returns **404**. Only the JSON API `/api/m3/v1/appeals/form` and `/api/m3/v1/appeals` exist | Manual test 2026-12-30: `GET /banding/?token=x` → 404, `GET /m3/banding/?token=x` → 404. Code: `suspension.py:41-44` (`appeal_url`), no route/template in `ui_urls.py` or `templates/partners/`; README already lists "Halaman lapor toko dan halaman banding — ⏳ Belum dibuat" | FE M3 |
 
 ## Current blockers, not confirmed defects
 
@@ -132,4 +135,57 @@ OBS-03 → jangan merge `ci.yml` dari branch T42; gantinya commit test K-06/NFR 
 | `/admin-dashboard/`, `/verifikasi-partner/`, `/kelola-partner/` | 302 → `/admin-login/?next=…` | guard login benar |
 | `/halaman-tidak-ada/` | 404 | |
 
-Belum diuji (butuh lingkungan bersama): login admin sungguhan lewat M1, aksi setujui/tolak/tangguhkan lewat UI, isi 4 email, URL Vercel → T32 dan T33.
+Belum diuji (butuh lingkungan bersama): aksi setujui/tolak lewat UI (menyetujui akan membuat akun M1 sungguhan), isi 4 email, URL Vercel → T32 dan T33.
+
+## Temuan uji manual — 2026-12-30 (Athaillah)
+
+Diuji lewat browser pada server lokal (branch QA, isi kode sama dengan `origin/test` @ `93c6495`) memakai data contoh dari `partners/qa_seed_demo.py`. Ketiga temuan dicek ke kodenya. Ditujukan kepada pemilik modul untuk diperbaiki.
+
+### BUG-007 — Unit usaha tidak tersaring menurut Kategori Usaha (Major — FE M3 + M2)
+
+| | |
+|---|---|
+| Halaman | `/pendaftaran-partner/` (langkah 1, Informasi Usaha) |
+| Langkah | Buka form → pilih **Kategori Usaha** = `Jasa` → buka dropdown **Unit Usaha** |
+| Hasil aktual | Semua unit dari M2 tetap tampil (terurut abjad saja): "aku bisa", "asd", "Kedai Kopi Pagi", "Kedai Kopi Senja Bandung", "Kedai Roti Pagi", "tes", … |
+| Hasil yang diharapkan | Hanya unit usaha yang sesuai untuk jenis **Jasa** yang tampil; memilih **Produk** hanya menampilkan unit jenis Produk |
+| Bukti kode | `partners/templates/partners/register_partner.html:124-129` menggambar seluruh `unit_usaha_options` tanpa saringan; tidak ada logika penyaringan di `partners/static/partners/site.js`; `_registration_context` di `views.py:30` meneruskan semua unit |
+| Akar masalah | Data `GET /api/v1/unit-usaha` dari M2 tidak punya atribut jenis Produk/Jasa. Saat dicek 30 Des, 9 unit aktif dengan `kategori` berupa nama bebas: "Kuliner 2" (6 unit), "Jasa 2" (1), "tes 2" (2). M3 tidak punya dasar untuk menyaring |
+| Usulan perbaikan | (1) **M2:** tambahkan atribut jenis unit (mis. `jenis`: `produk` / `jasa`) pada unit usaha. (2) **M3 FE:** saat Kategori Usaha dipilih, tampilkan hanya unit yang jenisnya cocok; kalau belum memilih kategori, dropdown dikosongkan/dinonaktifkan. (3) **M3 BE:** validasi `validate_unit_usaha_id` menolak unit yang jenisnya tidak cocok dengan `kategori_usaha` (422) |
+| Catatan tambahan untuk M2 | Data produksi M2 masih berisi unit uji ("toko berhasil", "asd", "tes", kategori "tes 2") dan ikut tampil ke pendaftar |
+
+### BUG-008 — Notis "Menunggu akun M1" muncul pada partner yang ditangguhkan (Minor — FE M3)
+
+| | |
+|---|---|
+| Halaman | `/kelola-partner/<id>/` (detail partner, di atas kartu "Informasi usaha") |
+| Prasyarat | Partner pernah disetujui, tetapi pembuatan akun M1 gagal (`m1_user_id` kosong), lalu partner **ditangguhkan** |
+| Langkah | Buka detail partner → status badge "Ditangguhkan" |
+| Hasil aktual | Banner **"Menunggu akun M1. Partner sudah terverifikasi, tetapi akun loginnya belum dibuat."** + tombol **Coba Lagi** tetap tampil |
+| Hasil yang diharapkan | Banner tidak tampil untuk partner `ditangguhkan`, atau teksnya sesuai status (mis. "Akun login belum dibuat") tanpa menyebut "sudah terverifikasi"; tombol **Coba Lagi** tidak ditawarkan selama penangguhan |
+| Bukti kode | `partners/admin_ui.py:62` → `admin_waiting_m1 = css_class in ("verified", "inactive") and not partner.m1_user_id`. Status `ditangguhkan`/`suspend` memakai kelas `inactive`, sehingga ikut terpilih. Template: `admin_partner_detail.html:26-33` |
+| Risiko | `AdminPartnerM1AccountView` (`admin_api.py:466`) mengizinkan pembuatan akun untuk status `ditangguhkan`, jadi tombol **Coba Lagi** pada partner yang ditangguhkan benar-benar membuat akun login M1 |
+| Usulan perbaikan | Tampilkan banner hanya untuk status `terverifikasi` (perlukan keputusan pemilik: sembunyikan untuk `ditangguhkan`, atau pertahankan tombolnya dengan teks yang sesuai status). Tambah test UI untuk kedua status |
+
+### BUG-009 — Halaman "Ajukan Banding" untuk partner belum ada; link di email 404 (Major — FE M3)
+
+| | |
+|---|---|
+| Lokasi | Link di dalam email penangguhan |
+| Langkah | Admin menangguhkan partner → email berisi alasan dan link banding → buka link tersebut |
+| Hasil aktual | Link menuju `/banding/?token=…` (atau `/m3/banding/…` lewat portal), halaman **tidak tersedia (404)**. Tidak ada halaman atau form bagi partner untuk mengajukan banding |
+| Hasil yang diharapkan | Partner membuka link, melihat alasan penangguhan, dan dapat mengisi **isi banding** + **link bukti** lalu mengirim; muncul pesan "Banding terkirim. Mohon tunggu keputusan admin." |
+| Bukti kode | `partners/suspension.py:41-44` (`appeal_url`) membangun link ke `{M3_BASE_PATH}/banding/?token=…`; tidak ada rute `/banding/` di `partners/ui_urls.py` atau `config/urls.py`, dan tidak ada templat banding di `partners/templates/partners/`. Uji lokal 30 Des: `GET /banding/?token=x` → 404, `GET /m3/banding/?token=x` → 404 |
+| Yang sudah ada | Backend lengkap dan lulus uji otomatis: `GET /api/m3/v1/appeals/form` (data halaman), `POST /api/m3/v1/appeals` (kirim banding), serta peninjauan banding di halaman admin. README mencatat "Halaman lapor toko dan halaman banding — ⏳ Belum dibuat" |
+| Dampak | Alur banding ujung-ke-ujung belum dapat dipakai partner: partner tidak bisa mengajukan banding, sehingga admin tidak dapat mengaktifkan kembali partner (tombol "Aktifkan kembali" aktif hanya setelah ada banding) |
+| Usulan perbaikan | Buat halaman `/banding/?token=…` yang memanggil kedua API di atas (tanpa login, pakai token dari email; tampilkan pesan link tidak valid/kedaluwarsa dari API). Tambah test UI + smoke test rute |
+
+### Ringkasan untuk pemilik modul
+
+| ID | Severity | Yang diperbaiki | Penanggung jawab |
+|---|---|---|---|
+| BUG-007 | Major | Atribut jenis unit usaha (M2) + penyaringan dropdown dan validasi (M3) | **M2 + FE M3 + BE M3** |
+| BUG-008 | Minor | Banner dan tombol "Menunggu akun M1" pada status ditangguhkan | **FE M3** (perlu keputusan pemilik) |
+| BUG-009 | Major | Halaman form banding partner di `/banding/` | **FE M3** |
+
+Status ketiganya: **Open — belum diperbaiki.** Belum ada perbaikan dari QA karena BUG-007 menunggu perubahan data M2, BUG-008 menunggu keputusan pemilik, dan BUG-009 berupa halaman baru.

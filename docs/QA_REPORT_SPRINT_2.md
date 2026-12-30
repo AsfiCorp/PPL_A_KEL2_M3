@@ -52,6 +52,10 @@ Results on `2218b26`:
 - Finding: PR #55 (`feature/T25-login-lewat-m1`) **conflicts** with `test` in `admin_login.html`, `admin_dashboard.css`, `tests_admin_ui.py`. Not tested in merged state; author must resolve first.
 - Finding: branch T42 (`537b6ae`) only changes `ci.yml` + README and narrows CI from `test partners` to a subset. Do not merge that `ci.yml`; use `partners/tests_nfr.py` instead.
 - Finding: first load of `/pendaftaran-partner/` waits for M2 `/unit-usaha` (measured 2.8 s; worst case about 12 s when M2 is unreachable with an empty cache, because `TIMEOUT_SECONDS = 6` × `ATTEMPTS = 2`). The status page (NFR-02) is not affected.
+- Manual browser test on 2026-12-30 (local build, seeded data) raised three new defects, each checked against the code — details in `QA_DEFECT_LOG_SPRINT_2.md`, section "Temuan uji manual — 2026-12-30":
+  - **BUG-007 (Major, FE M3 + M2):** the Unit Usaha dropdown is not filtered by Kategori Usaha (Produk/Jasa). M2 data carries no Produk/Jasa attribute, so M3 has nothing to filter on.
+  - **BUG-008 (Minor, FE M3):** the banner "Menunggu akun M1. Partner sudah terverifikasi…" and the Coba Lagi button are still shown for a suspended partner (`admin_ui.py:62` includes the `inactive` class).
+  - **BUG-009 (Major, FE M3):** the partner appeal page is missing. The suspension email links to `/banding/?token=…`, which returns 404; only the JSON APIs exist.
 
 ### QA fixes applied in Run 4 (need dev review before merge)
 
@@ -79,6 +83,9 @@ Results on `2218b26`:
 | OBS-01 (new) | Open, Low–Medium — first load of registration page depends on M2 (up to about 12 s worst case) |
 | OBS-02 (new) | Open, Medium — PR #55 conflicts with `test`; skipped by request, author must rebase |
 | OBS-03 (new) | Open, Medium — branch T42 narrows CI; do not merge its `ci.yml` |
+| BUG-007 (new, manual 30 Des) | **Open, Major — FE M3 + M2** — Unit Usaha dropdown not filtered by Kategori Usaha; M2 data has no Produk/Jasa attribute |
+| BUG-008 (new, manual 30 Des) | **Open, Minor — FE M3** — "Menunggu akun M1" banner and Coba Lagi button shown for a suspended partner; owner decision needed |
+| BUG-009 (new, manual 30 Des) | **Open, Major — FE M3** — partner appeal page `/banding/` missing; link in suspension email returns 404 |
 
 Full details and action items for the frontend developer are in
 `docs/QA_REPORT_FE_feature_partners.md`.
