@@ -40,21 +40,45 @@ Results on `2218b26`:
 - Route smoke test on merged tree (`runserver`): `/` 200, `/pendaftaran-partner/` 200, `/toko-saya/` 200, `/admin-login/` 200; `/pendaftaran-partner/status/` redirects to `/pendaftaran-partner/` (no session partner); `/admin-dashboard/`, `/verifikasi-partner/`, `/kelola-partner/` redirect to `/admin-login/` (auth guard works). No 500 and no `TemplateDoesNotExist`.
 - T38 verified implemented on the branch: `registration_status` supports `?email=` lookup plus the "Pendaftaran dengan email tersebut tidak ditemukan." message.
 
+### Run 4 — `origin/test` @ `93c6495` (2026-12-30, full re-QA on latest code)
+
+- QA branch `feature/T29-rencana-uji-qa-sprint-2` merged with `origin/test` (no conflict). Local only, not pushed.
+- `manage.py check`: PASS. `makemigrations --check --dry-run`: PASS, `No changes detected`.
+- Official repo suite (15 test files): **315 passed, 0 failure, 0 error**.
+- QA-authored tests in `partners/tests_nfr.py` (NFR-01/02/03 + K-06): **11 passed**.
+- QA-authored regression for BUG-003/BUG-005 in `partners/tests_retro.py`: **4 passed**.
+- Total after QA fixes: **330 passed, 0 failure, 0 error**.
+- Smoke test (`runserver`, no admin login): `/` 200, `/pendaftaran-partner/` 200, `/pendaftaran-partner/status/` 200, `/toko-saya/` 200, `/admin-login/` 200; `/admin-dashboard/`, `/verifikasi-partner/`, `/kelola-partner/` redirect to `/admin-login/?next=…`; unknown page 404. No 500.
+- Finding: PR #55 (`feature/T25-login-lewat-m1`) **conflicts** with `test` in `admin_login.html`, `admin_dashboard.css`, `tests_admin_ui.py`. Not tested in merged state; author must resolve first.
+- Finding: branch T42 (`537b6ae`) only changes `ci.yml` + README and narrows CI from `test partners` to a subset. Do not merge that `ci.yml`; use `partners/tests_nfr.py` instead.
+- Finding: first load of `/pendaftaran-partner/` waits for M2 `/unit-usaha` (measured 2.8 s; worst case about 12 s when M2 is unreachable with an empty cache, because `TIMEOUT_SECONDS = 6` × `ATTEMPTS = 2`). The status page (NFR-02) is not affected.
+
+### QA fixes applied in Run 4 (need dev review before merge)
+
+| Defect | Fix | Files | Tests |
+|---|---|---|---|
+| BUG-003 | Date input now has `min` (17th birthday) and `max` (today), derived from `validators.USIA_MINIMAL`. Server validation unchanged. | `partners/views.py` (`_registration_context`, `_batas_usia_minimal`), `partners/templates/partners/register_partner.html` | `PerbaikanDefectQATest.test_bug003_input_tanggal_lahir_punya_batas_usia` |
+| BUG-005 | Registering again with an email whose latest application is still **pending** shows a notice "…masih diproses" with a link to Cek Status for that email. Works on any device (no session needed). Not shown for new emails or rejected applications. | `partners/views.py` (`_pending_email_notice`, `register_partner`), `partners/templates/partners/register_partner.html` | 3 tests `test_bug005_*` in `partners/tests_retro.py` |
+
 ## Decisions
 
 | Task | Decision |
 |---|---|
-| T29 | PASS draft — plan/matrix derived from new Sprint 2 AC |
+| T29 | **PASS** — plan/matrix derived from Sprint 2 AC; artifacts in `docs/test-plan-s2/` (md, pdf, xlsx). Needs Milda's approval to move to Done |
 | T30 | PASS automated — US2 auth/permission/approve/reject/M1 mock |
 | T31 | PASS automated / external pending — US4 transitions pass; email/event pending |
 | T32 | BLOCKED — M1/M4/M5 staging and K-03/K-06 evidence required |
 | T33 | PENDING — Vercel browser acceptance required |
-| T42 | PASS automated / acceptance pending — local status/privacy/K-06 pass |
-| FE `feature/partners` | **PASS with condition** — merge with `test` is clean and 187 tests pass, but branch must merge/rebase `test` before opening the PR |
-| BUG-003 | **Open (Major)** — no 17+ age validation on `tanggal_lahir` (no validator, no `min`/`max` on date input) |
-| BUG-004 | **Open (Major)** — home page has no entry point to "Cek Status Pendaftaran" |
-| BUG-005 | **Open (Major)** — pending-registrant flow breaks across devices; only session-based redirect exists |
-| BUG-006 | **Open (Major)** — alasan penangguhan/penolakan hanya dicek non-kosong; simbol murni seperti `@#` diterima; detail fix di `docs/QA_REPORT_BUG006_validasi_alasan.md` |
+| T42 | PASS automated — K-06, status-by-email and NFR tests exist in `partners/tests_nfr.py` (11 passed). Branch `feature/T42-…` itself contains CI/README only |
+| NFR-01 / INC-01 | **Fixed (T37/K-06)** — public detail answers 404 for non-verified partners and sends no NIK, birth date, files or rejection reason |
+| BUG-003 | **Fixed by QA in Run 4, pending dev review** — `min`/`max` on `tanggal_lahir`; server-side validation was already in place |
+| BUG-004 | **Fixed — can be closed** — home page has "Cek Status Pendaftaran" link (`home.html:11`) |
+| BUG-005 | **Fixed by QA in Run 4, pending dev review** — pending notice + Cek Status link shown on re-registration |
+| BUG-006 | Backend verified (reason validation, 422). Admin UI relies on the API error message; check its rendering during T33 |
+| DEF-002 | **Fixed — can be closed** — stray "SVG" text removed |
+| OBS-01 (new) | Open, Low–Medium — first load of registration page depends on M2 (up to about 12 s worst case) |
+| OBS-02 (new) | Open, Medium — PR #55 conflicts with `test`; skipped by request, author must rebase |
+| OBS-03 (new) | Open, Medium — branch T42 narrows CI; do not merge its `ci.yml` |
 
 Full details and action items for the frontend developer are in
 `docs/QA_REPORT_FE_feature_partners.md`.
@@ -77,6 +101,43 @@ Confirmed merged into `origin/test` via pull request history:
 Conclusion: US2 backend and the retro tasks **are already in `test` and have been QA-gated twice** (`dd7953e` and `2218b26`), both green.
 
 ## Manual review guide for `feature/partners`
+
+### Manual test set (updated 2026-12-30, Run 4)
+
+Start the local server from the QA branch:
+
+```bash
+cd "/Volumes/ssd atha/PPL_A_KEL2_M3"
+./venv/bin/python manage.py migrate
+./venv/bin/python manage.py runserver
+```
+
+Seed the demo applications into the local `db.sqlite3` (idempotent, local DB only):
+
+```bash
+./venv/bin/python -c "import os,django; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings'); django.setup(); exec(open('partners/qa_seed_demo.py').read())"
+```
+
+Do **not** use `manage.py shell < …` for this; it opens an interactive shell and hangs.
+
+Manual test links (local server on port 8000):
+
+| Purpose | Link | Email | Password |
+|---|---|---|---|
+| Home + link to Cek Status | http://127.0.0.1:8000/ | — | — |
+| Registration form (BUG-003: date picker min/max) | http://127.0.0.1:8000/pendaftaran-partner/ | — | — |
+| BUG-005: submit the form with `email_usaha` = `qa-pending@contoh.com` → notice + Cek Status link | http://127.0.0.1:8000/pendaftaran-partner/ | `qa-pending@contoh.com` | — |
+| Cek Status — pending | http://127.0.0.1:8000/pendaftaran-partner/status/?email=qa-pending@contoh.com | `qa-pending@contoh.com` | — |
+| Cek Status — rejected (reason must be shown) | http://127.0.0.1:8000/pendaftaran-partner/status/?email=qa-ditolak@contoh.com | `qa-ditolak@contoh.com` | — |
+| Cek Status — unknown email → "tidak ditemukan" | http://127.0.0.1:8000/pendaftaran-partner/status/?email=tidakada@contoh.com | `tidakada@contoh.com` | — |
+| Admin login | http://127.0.0.1:8000/admin-login/ | M1 admin account | M1 admin password |
+
+- Partner pages above need **no password**: Cek Status is looked up by business email.
+- Verified locally on 2026-12-30 (seed applied, `runserver`): `/pendaftaran-partner/` renders `min="2009-12-30" max="2026-12-30"` on `id_tanggal_lahir`; final submit with `email_usaha=qa-pending@contoh.com` renders `data-pending-email-notice` with text "…masih diproses" and link `/pendaftaran-partner/status/?email=qa-pending%40contoh.com`; the three seeded status pages show "Menunggu Persetujuan" / "Ditolak" / "Terverifikasi", unknown email shows "tidak ditemukan", and no NIK or password hash appears in the HTML. Full gate re-run after verification: **330 passed**, `check` and migration check PASS.
+- **Admin login goes through M1** (`m1_client.login`). QA does not own an M1 admin account, so no admin email/password is listed here. Request one from the M1 team to run the admin flows below.
+- **Caution:** approving a partner locally calls the real M1 `create_user`. Do not approve `qa-pending@contoh.com` locally unless a staging M1 account is configured.
+- Admin flows waiting for an M1 account: `/admin-dashboard/`, `/verifikasi-partner/` (detail, setujui, tolak, akun-m1), `/kelola-partner/` (detail, tangguhkan, aktifkan, kirim ulang email).
+- Still blocked: T32 (live M1/M4/M5) and T33 (Vercel URL).
 
 QA review branches created locally (not pushed):
 

@@ -17,18 +17,19 @@
 | US4-7 | Error tests | PASS automated | None locally |
 | RETRO-1 | `tests_qa.py` status/privacy | PASS automated | Deployed endpoint |
 | RETRO-2 | Unknown-email case | PASS automated | Deployed endpoint |
-| RETRO-3 | K-06 filtering | PASS automated | M5 deployment |
-| RETRO-4 | Privacy assertions | PASS automated | Manual deployed inspection |
+| RETRO-3 | K-06 filtering | PASS automated — `tests_nfr.py::NFR01KeamananKepemilikanDataTest` (404 for non-verified, no private fields) | M5 deployment |
+| RETRO-4 | Privacy assertions | PASS automated — `tests_nfr.py::K06CekStatusEmailTest` (status by email, no NIK/files, 404 unknown) | Manual deployed inspection |
 
 ## Task status
 
 | Task | Status | Reason |
 |---|---|---|
-| T29 | PASS draft | New AC-based plan |
+| T29 | PASS | New AC-based plan; artifacts in `docs/test-plan-s2/` |
 | T30 | PASS automated | US2 with M1 mock |
 | T31 | PASS automated / external pending | US4 local tests pass |
 | T32 | BLOCKED | M1/M4/M5 staging and K-03/K-06 evidence |
 | T33 | PENDING | Vercel browser acceptance |
-| T42 | PASS automated / acceptance pending | Local status/privacy/K-06 coverage |
+| T42 | PASS automated / acceptance pending | `tests_nfr.py` K-06 + status-by-email + NFR tests |
 
-Evidence: focused suite **123 passed**, full regression **170 passed**, system check PASS, migration check `No changes detected`.
+Evidence (Run 4, 2026-12-30, `origin/test` @ `93c6495`): official suite **315 passed**, QA tests `tests_nfr.py` **11 passed** and `tests_retro.py::PerbaikanDefectQATest` **4 passed**; total **330 passed**, system check PASS, migration check `No changes detected`.
+Earlier runs: Run 1 focused **123 passed** / full **170 passed**; Run 2 focused **127 passed** / full **174 passed**.

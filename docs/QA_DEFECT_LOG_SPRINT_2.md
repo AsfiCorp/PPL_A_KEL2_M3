@@ -64,10 +64,11 @@ membaca catatan). Hasil: **semua klaim ✅ Hari terbukti benar di kode.**
 
 **Full regression gate `test` @ `3562618`: 233 tests, 0 failure, 0 error** (naik dari 174), `check` + migration check PASS.
 
-Status defect saat ini:
-- **Verified & bisa ditutup:** DEF-001.
-- **Backend Verified, menunggu FE:** BUG-006 (UI path), BUG-003 (template), BUG-005 (pesan FE + entry point — terkait BUG-004).
-- **Open:** BUG-004 (FE), DEF-002 sisa teks FE.
+Status defect setelah review 2026-12-30 (lihat "Review log" di bawah):
+- **Verified & bisa ditutup:** DEF-001, BUG-004 (tautan Cek Status di beranda), NFR-01/INC-01 (K-06), DEF-002 sisa teks FE.
+- **Diperbaiki QA 30 Des, menunggu review dev sebelum merge:** BUG-003 (`min`/`max` tanggal lahir), BUG-005 (notis "masih diproses" + tautan Cek Status).
+- **Backend Verified, cek tampilan pesan di UI saat T33:** BUG-006.
+- **Temuan baru:** OBS-01 (kinerja muat awal form, tergantung M2), OBS-02 (PR #55 konflik — skip sesuai permintaan), OBS-03 (branch T42 menyempitkan CI).
 
 
 ## Review log — 2026-12-30 (QA ulang kode terbaru)
@@ -83,7 +84,8 @@ Ruang lingkup: branch QA `feature/T29-rencana-uji-qa-sprint-2` setelah merge `or
 | `makemigrations --check --dry-run` | PASS (tidak ada migrasi tertinggal) |
 | Suite resmi `partners` (15 file, tanpa `tests_nfr.py`) | **PASS — 315 test, 0 failure, 0 error** (naik dari 233 pada verifikasi 14 Des) |
 | `partners/tests_nfr.py` (NFR-01/02/03 + K-06, ditulis QA) | **PASS — 11 test** |
-| Total | **326 test lulus** |
+| Regresi perbaikan QA BUG-003/BUG-005 (`tests_retro.py::PerbaikanDefectQATest`) | **PASS — 4 test** |
+| Total | **330 test lulus** |
 
 Tidak ada kegagalan yang dapat direproduksi pada suite resmi, jadi run ini tidak membuka ID defect baru.
 Status defect lama diperbarui berdasarkan kode aktual (bukan hanya catatan backend):
@@ -93,8 +95,8 @@ Status defect lama diperbarui berdasarkan kode aktual (bukan hanya catatan backe
 | BUG-004 (tautan cek status di beranda) | `home.html:11` memuat tautan "Cek Status Pendaftaran" ke `registration-status?lookup=1`; `tests_retro.py::test_beranda_dan_pendaftaran_punya_tautan_cek_status` lulus | ✅ **Fixed — boleh ditutup** |
 | DEF-002 (teks "SVG") | Tidak ada lagi teks "SVG" di `register_partner.html` (hanya ikon `<svg>`) | ✅ **Fixed — boleh ditutup** |
 | INC-01 / NFR-01 (API publik membuka data pendaftar) | `public_api.py::PartnerPublicDetailView` hanya menjawab partner terverifikasi; lainnya 404. `PublicPartnerSerializer` tanpa NIK/tanggal lahir/berkas/alasan. 6 test K-06 lulus | ✅ **Fixed (T37) — boleh ditutup** |
-| BUG-003 (usia 17+ di sisi FE) | Input `id_tanggal_lahir` (`register_partner.html:195`) masih **tanpa** atribut `min`/`max` | ⬜ **Open di FE** — backend sudah menolak (verified 14 Des) |
-| BUG-005 (pesan "masih diproses" lintas perangkat) | Teks "masih diproses" tidak ditemukan di template, `site.js`, maupun `views.py` | ⬜ **Open di FE** — backend `registrations?email=` siap |
+| BUG-003 (usia 17+ di sisi FE) | **Diperbaiki QA 30 Des:** input `id_tanggal_lahir` kini punya `min` (tanggal ulang tahun ke-17) dan `max` (hari ini); test `test_bug003_input_tanggal_lahir_punya_batas_usia` lulus | 🟡 **Fixed by QA — menunggu review dev** |
+| BUG-005 (pesan "masih diproses" lintas perangkat) | **Diperbaiki QA 30 Des:** mendaftar ulang dengan email yang masih pending menampilkan notis "masih diproses" + tautan Cek Status (tanpa session); 3 test `test_bug005_*` lulus | 🟡 **Fixed by QA — menunggu review dev** |
 | BUG-006 (validasi alasan di halaman admin) | `admin_ui.py` mengirim alasan ke API admin yang memakai `alasan_error()`; tidak ada `minlength` di form | ✅ Terkunci di API; UI mengandalkan pesan 422 API — cek tampilan pesan saat T33 |
 
 ### Temuan baru (belum defect, perlu keputusan pemilik)
